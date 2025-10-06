@@ -1,0 +1,17 @@
+/* src/components/ISS.css */
+
+.iss-container {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  margin-left: -150px; /* Ajusta la posición de la órbita */
+  margin-top: -100px;  /* Ajusta la posición de la órbita */
+}
+
+/* Aplica los estilos a la imagen directamente */
+.iss-model {
+  width: 50px; /* Ajusta el tamaño de la imagen */
+  height: auto; /* Mantiene la proporción de la imagen */
+}

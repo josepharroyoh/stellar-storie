@@ -1,0 +1,16 @@
+# dependencias y builds
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+
+# sistema/editores
+.DS_Store
+Thumbs.db
+
+# entornos
+.env*
+!.env.example
+
+# archivos sueltos
+*.zip

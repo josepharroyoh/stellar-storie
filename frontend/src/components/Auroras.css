@@ -1,0 +1,57 @@
+/* src/components/Auroras.css */
+
+.aurora {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 200px;
+  height: 80px;
+  border-radius: 100px / 40px;
+  opacity: 0; 
+  animation: aurora-pulse 8s infinite ease-in-out alternate;
+  z-index: 2;
+  
+  box-shadow:
+    0 0 40px 20px rgba(0,255,0,0.5),
+    0 0 30px 15px rgba(255,0,255,0.6),
+    0 0 20px 10px rgba(100,100,255,0.7);
+}
+
+/* Base para el Polo Norte (derecha) */
+.aurora-north {
+  top: 15%; /* Ahora este top es relativo al globe-container */
+  left: 30%; /* Ahora este left es relativo al globe-container */
+  transform: translate(-50%, -50%) skewX(20deg);
+}
+
+/* Base para el Polo Sur (derecha) */
+.aurora-south {
+  top: 85%;
+  left: 30%;
+  transform: translate(-50%, -50%) skewX(-20deg);
+  animation-delay: 2s;
+}
+
+/* Base para el Polo Norte (izquierda) */
+.aurora-north-left {
+  top: 15%;
+  left: 20%;
+  transform: translate(-50%, -50%) skewX(-20deg);
+  animation-delay: 1.5s; 
+}
+
+/* Base para el Polo Sur (izquierda) */
+.aurora-south-left {
+  top: 85%;
+  left: 20%;
+  transform: translate(-50%, -50%) skewX(20deg);
+  animation-delay: 3.5s;
+}
+
+/* Animación de pulsación para las auroras */
+@keyframes aurora-pulse {
+  0% { opacity: 0.2; }
+  50% { opacity: 1; } 
+  100% { opacity: 0.2; }
+}
