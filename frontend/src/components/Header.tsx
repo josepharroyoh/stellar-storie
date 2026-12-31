@@ -1,187 +1,39 @@
-import React, { useEffect, useRef, useState } from "react";
+// src/components/Header.tsx — menú, narración e idioma
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { asset } from "../asset";
+import { LANGS, LANG_NAME, useApp } from "../i18n";
+import { canSpeak } from "../voice";
 
-const Header: React.FC = () => {
-  const loc = useLocation();
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement | null>(null);
-  const buttonRef = useRef<HTMLButtonElement | null>(null);
+export default function Header() {
+  const loc = useLocation(), { t, lang, setLang, voice, setVoice } = useApp(), [open, setOpen] = useState(false), wrap = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    const onDocClick = (e: MouseEvent) => {
-      if (!wrapRef.current) return;
-      if (!wrapRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    return () => document.removeEventListener("mousedown", onDocClick);
+    const out = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); }, esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", out); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
   }, []);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, []);
-
-  useEffect(() => {
-    if (!open && buttonRef.current) {
-      const id = setTimeout(() => buttonRef.current?.blur(), 0);
-      return () => clearTimeout(id);
-    }
-  }, [open]);
-
+  const home = loc.pathname === "/";
   return (
-    <>
-      <div className="fab-wrap" ref={wrapRef}>
-        <button
-          ref={buttonRef}
-          type="button"
-          className={`fab ${open ? "open" : ""}`}
-          aria-label={open ? "Cerrar menú" : "Abrir menú"}
-          aria-expanded={open}
-          onClick={() => setOpen(v => !v)}
-        >
-          <img src="/logo.png" alt="" className="fab-logo" />
-          <span className="fab-title">Stellar Storie</span>
-          <span className="hamb">
-            <i />
-            <i />
-            <i />
-          </span>
+    <header className={home ? "bar" : "bar loose"} ref={wrap}>
+      <Link to="/" className="brand" onClick={() => setOpen(false)}><img src={asset("logo.svg")} alt="CACHIMIRZ" width="552" height="396" /><span>Stellar Storie</span></Link>
+      {home && canSpeak() && (
+        <button type="button" className="listen" aria-pressed={voice} onClick={() => setVoice(!voice)}>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z" fill="currentColor" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />{voice ? <path className="waves" d="M16.2 9a4.2 4.2 0 0 1 0 6M18.8 6.4a8 8 0 0 1 0 11.2" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /> : <path d="M16.2 9a4.2 4.2 0 0 1 0 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />}</svg>
+          <span>{voice ? t.stop : t.listen}</span>
         </button>
-
-        <nav
-          className={`dropup ${open ? "show" : ""}`}
-          role="navigation"
-          aria-label="Menú rápido"
-        >
-          <Link to="/" className={loc.pathname === "/" ? "active" : ""} onClick={() => setOpen(false)}>
-            Página principal
-          </Link>
-          <Link to="/equipo" className={loc.pathname === "/equipo" ? "active" : ""} onClick={() => setOpen(false)}>
-            Equipo
-          </Link>
-          <Link to="/contacto" className={loc.pathname === "/contacto" ? "active" : ""} onClick={() => setOpen(false)}>
-            Contacto
-          </Link>
+      )}
+      <button type="button" className={`hamb ${open ? "open" : ""}`} aria-label={open ? t.closeMenu : t.openMenu} aria-expanded={open} onClick={() => setOpen((v) => !v)}><i /><i /><i /></button>
+      <div className={`menu ${open ? "show" : ""}`}>
+        <nav aria-label={t.menu}>
+          <Link to="/" className={home ? "active" : ""} aria-current={home ? "page" : undefined} onClick={() => setOpen(false)}>{t.home}</Link>
+          <Link to="/equipo" className={home ? "" : "active"} aria-current={home ? undefined : "page"} onClick={() => setOpen(false)}>{t.team}</Link>
         </nav>
+        <div className="langs" role="group" aria-label={t.language}>
+          {LANGS.map((l) => <button key={l} type="button" lang={l} aria-label={LANG_NAME[l]} aria-pressed={l === lang} onClick={() => { setLang(l); setOpen(false); }}>{l.toUpperCase()}</button>)}
+        </div>
       </div>
-
-      <style>{`
-        .fab-wrap{
-          position:fixed;
-          right: clamp(18px, 2vw, 28px);
-          bottom: clamp(18px, 2vh, 28px);
-          z-index: 140;
-        }
-
-        /* ===== FAB (más grande, translúcido, borde animado) ===== */
-        .fab{
-          position: relative;
-          display:flex; align-items:center; gap:14px;
-          height:66px; padding:10px 16px 10px 10px;
-          border-radius: 999px;
-          border: 1px solid rgba(255,255,255,0.12);
-          background: rgba(12,16,28,0.48);     /* más transparente */
-          backdrop-filter: blur(14px);
-          color:#ecf6ff;
-          cursor:pointer;
-          box-shadow: 0 10px 30px rgba(0,0,0,0.45);
-          transition: transform .18s ease, background .25s ease, box-shadow .25s ease;
-          overflow: hidden;
-        }
-        .fab:hover{ background: rgba(16,22,38,0.58); box-shadow: 0 14px 34px rgba(0,0,0,0.55); }
-        .fab:active{ transform: translateY(1px) scale(.99); }
-
-        @keyframes spinBorder { to { transform: rotate(360deg); } }
-
-        .fab-logo{
-          width:46px; height:46px; border-radius:12px; object-fit:contain;
-          box-shadow: 0 0 10px rgba(73,211,255,0.25);
-        }
-
-        .fab-title{
-          max-width: 36ch;            /* evita que sea muy largo */
-          font-weight: 700; 
-          font-size: .92rem;
-          letter-spacing: .2px;
-          color:#eaf4ff;
-          opacity: .95;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .fab-title em{ font-style: normal; opacity:.8; }
-
-        .hamb{ margin-left: 6px; display:flex; flex-direction:column; gap:5px; }
-        .hamb i{
-          display:block; width:22px; height:2px; border-radius:2px;
-          background: #eaf3ff; transform-origin:left center; transition: transform .22s ease, opacity .22s ease;
-        }
-        .fab.open .hamb i:nth-child(1){ transform: rotate(40deg) translateY(7px); }
-        .fab.open .hamb i:nth-child(2){ opacity:0; transform: scaleX(0); }
-        .fab.open .hamb i:nth-child(3){ transform: rotate(-40deg) translateY(-7px); }
-
-        /* Foco accesible SOLO con teclado */
-        .fab:focus{ outline: none; }
-        .fab:focus-visible{ outline:2px solid #4dd0ff; outline-offset:3px; }
-
-        /* ===== DROP-UP ===== */
-        .dropup{
-          position:absolute;
-          right: 0;
-          bottom: 74px; /* aparece encima del FAB */
-          display:flex; flex-direction:column; gap:8px;
-          padding: 12px;
-          min-width: 240px;
-          background: rgba(10,14,24,0.88);
-          border: 1px solid rgba(255,255,255,0.10);
-          border-radius: 14px;
-          box-shadow: 0 14px 40px rgba(0,0,0,0.55);
-          pointer-events: none;
-          opacity: 0;
-          transform: translateY(8px) scale(.98);
-          transition: opacity .18s ease, transform .18s ease;
-        }
-        .dropup.show{
-          pointer-events: auto;
-          opacity: 1;
-          transform: translateY(0) scale(1);
-        }
-        .dropup a{
-          text-decoration:none;
-          color:#dbe8ff;
-          font-weight: 700;
-          font-size: 1rem;
-          padding: 10px 12px;
-          border-radius: 10px;
-          transition: background .18s ease, color .18s ease, transform .1s ease;
-        }
-        .dropup a:hover{ background: rgba(255,255,255,0.08); color:#fff; transform: translateX(2px); }
-        .dropup a.active{
-          color:#4dd0ff;
-          background: rgba(77,208,255,0.12);
-          border: 1px solid rgba(77,208,255,0.28);
-        }
-        /* Foco accesible en enlaces solo con teclado */
-        .dropup a:focus{ outline: none; }
-        .dropup a:focus-visible{ outline:2px solid #4dd0ff; outline-offset:2px; }
-
-        /* Móvil: acorta el título para no tapar */
-        @media (max-width: 780px){
-          .fab{ height:64px; }
-          .fab-title{
-            max-width: 18ch;
-            font-size: .86rem;
-          }
-        }
-        @media (max-width: 480px){
-          .fab-title{ display:none; }  /* solo logo + hamburguesa */
-        }
-      `}</style>
-    </>
+    </header>
   );
-};
-
-export default Header;
+}

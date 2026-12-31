@@ -1,84 +1,57 @@
-// src/pages/Home.tsx
-
-import React, { useState } from "react";
-import EarthGlobe from "../components/EarthGlobe";
-import Sun from "../components/Sun";
-import StoryPanel from "../components/StoryPanel";
+// src/pages/Home.tsx — la historia: escena 3D a pantalla completa y, sobre el horizonte, la ruta y el texto
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import Cockpit from "../components/Cockpit";
+import Rail from "../components/Rail";
+import Story from "../components/Story";
+import { useApp } from "../i18n";
 import "./Home.css";
-import ISS from "../components/ISS";
-import Airplane from "../components/Airplane";
-import CoriCME from "../components/CoriCME";
-import Auroras from "../components/Auroras";
 
-const storyPanels = [
-  {
-    visual: "The sun, big and bright. A huge wave of energy, Cori, breaks away from it.",
-    text: "From the Sun, <b>Cori</b>, a giant <span class='highlight-sun'>Coronal Mass Ejection</span>, was born. This is how <span class='highlight-orange'>Space Weather</span> begins: a <span class='highlight-energy'>journey of energy</span> traveling through space!",
-  },
-  {
-    visual: "Cori travels through the dark space. She looks curious and heads towards Earth, which shines in the distance.",
-    text: "Cori did not travel on purpose; the Sun propelled her on a <span class='highlight-orange'>great journey</span>. Her destination: the planet <span class='highlight-earth'>Earth</span>!",
-  },
-  {
-    visual: "Cori passes near the International Space Station. Inside, an astronaut makes sure the equipment is protected.",
-    text: "<b>'Be careful!'</b> Cori thought. Her <span class='highlight-danger'>energy</span> was so strong that <span class='highlight-danger'>astronauts</span> had to protect themselves from her <span class='highlight-danger'>radiation</span>.",
-  },
-  {
-    visual: "A plane flies over the clouds. The GPS screen in the cockpit shows a small interference. The pilot watches carefully.",
-    text: "Cori's energy also affected communications, causing pilots' <span class='highlight-gps'>GPS</span> to fail for a moment.",
-  },
-  {
-    visual: "Cori's energy collides with the Earth's magnetic field, creating beautiful auroras in the sky. Below, in a control room, an electric grid operator works on his computer to keep the city lights on.",
-    text: "Her arrival created an incredible light show, the <span class='highlight-aurora'>aurora</span>. But it also alerted the <span class='highlight-power'>electric grid operators</span> to protect our <span class='highlight-power'>power</span>.",
-  },
-  {
-    visual: "Cori moves away from Earth, which now glows with auroras. Cori looks back, thoughtfully.",
-    text: "Cori understood her impact: she could create <span class='highlight-aurora'>beauty</span> and <span class='highlight-danger'>challenges</span>. And the humans on <span class='highlight-earth'>Earth</span> were very smart to prepare for Space Weather!",
-  },
-];
+// El texto aparece enseguida; la escena 3D se descarga aparte. Si no llega, el cuento se lee igual
+const NoScene: typeof import("../scene/SpaceScene").default = () => <div className="space no-webgl" />;
+const SpaceScene = lazy(() => import("../scene/SpaceScene").catch(() => ({ default: NoScene })));
 
 export default function Home() {
-  const [currentPanelIndex, setCurrentPanelIndex] = useState(0);
+  const { t, lang } = useApp(), total = t.story.length;
+  const [step, setStep] = useState(0), [zoom, setZoom] = useState(1), [fact, setFact] = useState(false);
+  const free = useRef<HTMLDivElement | null>(null), marker = useRef<HTMLDivElement | null>(null), tip = useRef<HTMLDivElement | null>(null);
+  const go = useCallback((f: (s: number) => number) => { setFact(false); setZoom(1); setStep((s) => Math.max(0, Math.min(total - 1, f(s)))); }, [total]);
 
-  const handleNext = () => {
-    setCurrentPanelIndex((prevIndex) => Math.min(prevIndex + 1, storyPanels.length - 1));
-  };
-
-  const handlePrevious = () => {
-    setCurrentPanelIndex((prevIndex) => Math.max(prevIndex - 1, 0));
-  };
-
-  const currentPanel = storyPanels[currentPanelIndex];
+  // Flechas del teclado, rueda del ratón y deslizar el dedo sobre el texto
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "ArrowRight") go((s) => s + 1); if (e.key === "ArrowLeft") go((s) => s - 1); if (e.key === "Escape") setFact(false); };
+    let sum = 0, rest = 0; const onWheel = (e: WheelEvent) => { if (e.ctrlKey || e.timeStamp < rest) return; sum += e.deltaY; if (Math.abs(sum) > 90) { const d = Math.sign(sum); sum = 0; rest = e.timeStamp + 1500; go((s) => s + d); } };
+    let x0 = 0, y0 = 0, on = false; const start = (e: TouchEvent) => { on = !!(e.target as HTMLElement).closest?.(".horizon"); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }; const end = (e: TouchEvent) => { const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (on && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) go((s) => s + (dx < 0 ? 1 : -1)); };
+    addEventListener("keydown", onKey); addEventListener("wheel", onWheel, { passive: true }); addEventListener("touchstart", start, { passive: true }); addEventListener("touchend", end, { passive: true });
+    return () => { removeEventListener("keydown", onKey); removeEventListener("wheel", onWheel); removeEventListener("touchstart", start); removeEventListener("touchend", end); };
+  }, [go]);
 
   return (
-    <div className="page home no-scroll-x">
-      <div className="story-panels-container">
-        <StoryPanel
-          panelNumber={currentPanelIndex + 1}
-          visual={currentPanel.visual}
-          text={currentPanel.text}
-        />
-        <div className="navigation-buttons">
-          <button onClick={handlePrevious} disabled={currentPanelIndex === 0}>
-            Previous
-          </button>
-          <button onClick={handleNext} disabled={currentPanelIndex === storyPanels.length - 1}>
-            Next
-          </button>
+    <div className="home" data-step={step + 1}>
+      <Suspense fallback={null}><SpaceScene step={step} zoom={zoom} lang={lang} free={free} marker={marker} tip={tip} /></Suspense>
+
+      <div className="free" ref={free}>
+        <Cockpit />
+        <div className="marker" ref={marker} key={step} data-open={fact || undefined}>
+          <button type="button" className="spark" aria-expanded={fact} aria-label={t.more} onClick={() => setFact((v) => !v)}><i>?</i></button>
+        </div>
+        {fact && <div className="fact" role="status"><strong>{t.more}</strong><p>{t.story[step].fact}</p><button type="button" aria-label={t.close} onClick={() => setFact(false)}>×</button></div>}
+        <div className="earth-zoom">
+          <button type="button" onClick={() => setZoom((z) => Math.min(1.8, +(z + 0.2).toFixed(1)))} aria-label={t.zoomIn}>+</button>
+          <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} aria-label={t.zoomOut}>−</button>
         </div>
       </div>
+      <div className="country" ref={tip} aria-hidden="true" />
 
-      <div className="scene">
-        <div className="globe-container">
-          <EarthGlobe vh={80} widthVw={30} autoRotate autoRotateSpeed={0.7} />
-          <Auroras />
+      <div className="horizon">
+        <Rail step={step} total={total} label={t.moment} go={(i) => go(() => i)} />
+        <div className="page-turn">
+          <button type="button" className="prev" onClick={() => go((s) => s - 1)} disabled={step === 0}><Arrow back /><span>{t.previous}</span></button>
+          <Story step={step} />
+          <button type="button" className="next" onClick={() => go((s) => s + 1)} disabled={step === total - 1}><span>{t.next}</span><Arrow /></button>
         </div>
-        
-        <Sun />
-        <ISS />
-        <Airplane />
-        <CoriCME isActive={true} />
       </div>
     </div>
   );
 }
+
+const Arrow = ({ back }: { back?: boolean }) => <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={back ? { transform: "scaleX(-1)" } : undefined}><path d="M4 12h15M13 5.5 19.5 12 13 18.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>;

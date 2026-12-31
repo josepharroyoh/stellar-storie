@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 10 380 380" role="img" aria-label="CACHIMIRZ">
+<defs>
+<linearGradient id="n" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b1552"/><stop offset=".55" stop-color="#3b1f7c"/><stop offset="1" stop-color="#14124a"/></linearGradient>
+<linearGradient id="o" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffe08a"/><stop offset="1" stop-color="#ff9a3d"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff7a45"/><stop offset="1" stop-color="#e8433f"/></linearGradient>
+<radialGradient id="c" cx=".62" cy=".45"><stop stop-color="#fff3b8"/><stop offset=".45" stop-color="#ffd04f"/><stop offset="1" stop-color="#ff8a2e"/></radialGradient>
+<clipPath id="k"><circle cx="250" cy="200" r="171"/></clipPath>
+</defs>
+<circle cx="250" cy="200" r="190" fill="url(#o)"/><circle cx="250" cy="200" r="174" fill="url(#n)" stroke="#171040" stroke-width="6"/>
+<g clip-path="url(#k)">
+<g fill="#fff6d6"><circle cx="150" cy="92" r="3.4"/><circle cx="128" cy="128" r="2.2"/><circle cx="196" cy="62" r="2.4"/><circle cx="238" cy="96" r="2"/><circle cx="372" cy="140" r="2.6"/><circle cx="176" cy="122" r="1.7"/><circle cx="300" cy="58" r="1.8"/><circle cx="214" cy="126" r="2.3"/></g>
+
+<g transform="translate(282 206) rotate(-14) scale(2.5)"><path d="M0-31C9-24 13-27 21-22C21-13 27-10 31 0C25 8 27 14 21 22C12 22 9 28 0 31C-9 27 -14 27 -22 21C-40 26 -62 14 -96 34C-76 8 -72 4 -92-2C-62-4 -50-14 -21-22C-13-23 -9-28 0-31Z" fill="url(#c)" stroke="#171040" stroke-width="3" stroke-linejoin="round"/><g fill="#43121c"><ellipse cx="-4" cy="-3" rx="4.4" ry="6.6"/><ellipse cx="15" cy="-3" rx="4.4" ry="6.6"/><path d="M-1 8Q6 18 13 8Z" stroke="#43121c" stroke-width="2" stroke-linejoin="round"/></g></g>
+</g></svg>
