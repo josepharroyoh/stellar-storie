@@ -1,0 +1,57 @@
+// src/pages/Home.tsx — la historia: escena 3D a pantalla completa y, sobre el horizonte, la ruta y el texto
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
+import Cockpit from "../components/Cockpit";
+import Rail from "../components/Rail";
+import Story from "../components/Story";
+import { useApp } from "../i18n";
+import "./Home.css";
+
+// El texto aparece enseguida; la escena 3D se descarga aparte. Si no llega, el cuento se lee igual
+const NoScene: typeof import("../scene/SpaceScene").default = () => <div className="space no-webgl" />;
+const SpaceScene = lazy(() => import("../scene/SpaceScene").catch(() => ({ default: NoScene })));
+
+export default function Home() {
+  const { t, lang } = useApp(), total = t.story.length;
+  const [step, setStep] = useState(0), [zoom, setZoom] = useState(1), [fact, setFact] = useState(false);
+  const free = useRef<HTMLDivElement | null>(null), marker = useRef<HTMLDivElement | null>(null), tip = useRef<HTMLDivElement | null>(null);
+  const go = useCallback((f: (s: number) => number) => { setFact(false); setZoom(1); setStep((s) => Math.max(0, Math.min(total - 1, f(s)))); }, [total]);
+
+  // Flechas del teclado, rueda del ratón y deslizar el dedo sobre el texto
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "ArrowRight") go((s) => s + 1); if (e.key === "ArrowLeft") go((s) => s - 1); if (e.key === "Escape") setFact(false); };
+    let sum = 0, rest = 0; const onWheel = (e: WheelEvent) => { if (e.ctrlKey || e.timeStamp < rest) return; sum += e.deltaY; if (Math.abs(sum) > 90) { const d = Math.sign(sum); sum = 0; rest = e.timeStamp + 1500; go((s) => s + d); } };
+    let x0 = 0, y0 = 0, on = false; const start = (e: TouchEvent) => { on = !!(e.target as HTMLElement).closest?.(".horizon"); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }; const end = (e: TouchEvent) => { const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (on && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) go((s) => s + (dx < 0 ? 1 : -1)); };
+    addEventListener("keydown", onKey); addEventListener("wheel", onWheel, { passive: true }); addEventListener("touchstart", start, { passive: true }); addEventListener("touchend", end, { passive: true });
+    return () => { removeEventListener("keydown", onKey); removeEventListener("wheel", onWheel); removeEventListener("touchstart", start); removeEventListener("touchend", end); };
+  }, [go]);
+
+  return (
+    <div className="home" data-step={step + 1}>
+      <Suspense fallback={null}><SpaceScene step={step} zoom={zoom} lang={lang} free={free} marker={marker} tip={tip} /></Suspense>
+
+      <div className="free" ref={free}>
+        <Cockpit />
+        <div className="marker" ref={marker} key={step} data-open={fact || undefined}>
+          <button type="button" className="spark" aria-expanded={fact} aria-label={t.more} onClick={() => setFact((v) => !v)}><i>?</i></button>
+        </div>
+        {fact && <div className="fact" role="status"><strong>{t.more}</strong><p>{t.story[step].fact}</p><button type="button" aria-label={t.close} onClick={() => setFact(false)}>×</button></div>}
+        <div className="earth-zoom">
+          <button type="button" onClick={() => setZoom((z) => Math.min(1.8, +(z + 0.2).toFixed(1)))} aria-label={t.zoomIn}>+</button>
+          <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} aria-label={t.zoomOut}>−</button>
+        </div>
+      </div>
+      <div className="country" ref={tip} aria-hidden="true" />
+
+      <div className="horizon">
+        <Rail step={step} total={total} label={t.moment} go={(i) => go(() => i)} />
+        <div className="page-turn">
+          <button type="button" className="prev" onClick={() => go((s) => s - 1)} disabled={step === 0}><Arrow back /><span>{t.previous}</span></button>
+          <Story step={step} />
+          <button type="button" className="next" onClick={() => go((s) => s + 1)} disabled={step === total - 1}><span>{t.next}</span><Arrow /></button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const Arrow = ({ back }: { back?: boolean }) => <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" style={back ? { transform: "scaleX(-1)" } : undefined}><path d="M4 12h15M13 5.5 19.5 12 13 18.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>;
