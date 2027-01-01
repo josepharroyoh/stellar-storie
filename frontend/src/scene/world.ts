@@ -59,7 +59,7 @@ const LAND = ["#ffc857", "#ff8a5b", "#7bd389", "#38b6a5", "#f26d85", "#b8de6f", 
 const landColor = (n = "") => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return LAND[h % LAND.length]; };
 const inOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
-export type WorldHooks = { free: () => DOMRect | undefined; card: () => HTMLElement | null; mark: (x: number, y: number) => void; country: (name: string, x: number, y: number) => void; load: (part: number) => void; ready: () => void };
+export type WorldHooks = { free: () => DOMRect | undefined; card: () => HTMLElement | null; mark: (x: number, y: number) => void; country: (name: string, x: number, y: number) => void; ready: () => void };
 
 export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, lang0: string) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -78,7 +78,13 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
 
   // Cielo, luz y viento solar
   const cube = new THREE.WebGLCubeRenderTarget(1024, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-  { const tmp = new THREE.Scene(), g = new THREE.BoxGeometry(10, 10, 10), m = new THREE.ShaderMaterial({ vertexShader: S.starsVert, fragmentShader: S.starsFrag, side: THREE.BackSide }); tmp.add(new THREE.Mesh(g, m)); new THREE.CubeCamera(0.1, 50, cube).update(gl, tmp); g.dispose(); m.dispose(); }
+  let starry = async () => {};
+  { const tmp = new THREE.Scene(), g = new THREE.BoxGeometry(10, 10, 10), m = new THREE.ShaderMaterial({ vertexShader: S.starsVert, fragmentShader: S.starsFrag, side: THREE.BackSide }); tmp.add(new THREE.Mesh(g, m)); starry = async () => {
+    // Cada cara del cielo en su propio cuadro, para no frenar la pantalla de carga
+    const cc = new THREE.CubeCamera(0.1, 50, cube); cc.coordinateSystem = gl.coordinateSystem; cc.updateCoordinateSystem(); cc.updateMatrixWorld();
+    for (let i = 0; i < 6; i++) { if (dead) return; cube.texture.generateMipmaps = i === 5; gl.setRenderTarget(cube, i); gl.render(tmp, cc.children[i] as THREE.Camera); gl.setRenderTarget(null); await breathe(); }
+    g.dispose(); m.dispose();
+  }; }
   const skyM = sh(S.skyVert, S.skyFrag, { map: cube.texture, up: V(0, 1, 0), top: new THREE.Color(), mid: new THREE.Color(), low: new THREE.Color(), stars: 1, hor: 0 }, { side: THREE.BackSide, transparent: false, depthTest: false });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), skyM); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
   const hemi = new THREE.HemisphereLight(); scene.add(hemi);
@@ -297,28 +303,37 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   const px1 = new Uint8Array(4), ctx = gl.getContext(), done = () => ctx.readPixels(0, 0, 1, 1, ctx.RGBA, ctx.UNSIGNED_BYTE, px1);
   const breathe = () => new Promise<void>((ok) => { let hit = false; const go1 = () => { if (!hit) { hit = true; setTimeout(ok); } }; requestAnimationFrame(go1); setTimeout(go1, 120); });
   const pose = (i: number) => { step = i; to = target(i); from = copy(to); cur = copy(to); go.k = go.c = 1; settleIn(); };
-  const cost = () => { let best = 1e9; for (let i = 0; i < 4; i++) { const t0 = performance.now(); render(t0); done(); if (i) best = Math.min(best, performance.now() - t0); } return best; };
+  // Dos cuadros seguidos y un respiro, dos veces: la tarjeta gráfica queda libre entre medias y la carga sigue fluida
+  const cost = async () => { let best = 1e9; for (let i = 0; i < 2 && !dead; i++) { await breathe(); render(performance.now()); done(); const t0 = performance.now(); render(t0); done(); best = Math.min(best, performance.now() - t0); } return best; };
   const apply = (n: number) => { quality(n); measure(); };
-  const memo = () => ["nivel", chip, W, H, devicePixelRatio].join("|"), keep = () => { try { sessionStorage.setItem(memo(), level + "," + trim); } catch { /* sin almacenamiento */ } };
+  // El nivel elegido se recuerda tres días: al recargar no hay que volver a medir. En el celular la barra del navegador cambia el alto, así que cuenta la pantalla entera
+  const memo = () => ["nivel", chip, ...(matchMedia("(pointer:coarse)").matches ? [screen.width, screen.height, W > H] : [W, H]), devicePixelRatio].join("|"), keep = () => { try { localStorage.setItem(memo(), [level, trim, Date.now()].join()); } catch { /* sin almacenamiento */ } };
   const compile = async () => { gl.setRenderTarget(Q.glow ? composer.renderTarget1 : null); const all = gl.compileAsync(scene, cam); gl.setRenderTarget(null); await Promise.race([all, new Promise((ok) => setTimeout(ok, 8000))]); };
   // Dibuja todo una vez, también lo que aún no se ve, para que texturas y mallas ya estén en la tarjeta gráfica
-  const warm = () => { const was: [THREE.Object3D, boolean, boolean][] = []; scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); key.castShadow = Q.shadow > 0; gl.shadowMap.needsUpdate = true; gl.setRenderTarget(Q.glow ? composer.renderTarget1 : null); gl.render(scene, cam); gl.setRenderTarget(null); was.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; }); };
+  // Va por tandas y sobre un lienzo diminuto: así no cuesta casi nada pintar y ningún cuadro se alarga
+  const warm = async () => { const was: [THREE.Object3D, boolean, boolean][] = []; scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); key.castShadow = Q.shadow > 0; gl.shadowMap.autoUpdate = false;
+    const tiny = new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType, samples: Q.msaa }), drawn = was.map(([o]) => o).filter((o: any) => o.material), layers = drawn.map((o) => o.layers.mask);
+    const paint = (shadow: boolean) => { gl.shadowMap.needsUpdate = shadow; gl.setRenderTarget(tiny); gl.render(scene, cam); gl.setRenderTarget(null); done(); };
+    drawn.forEach((o) => { o.layers.mask = 2; });
+    for (let i = 0; i < drawn.length && !dead;) { const from = i, t0 = performance.now(); while (i < drawn.length && performance.now() - t0 < 6) { const a = i; i = Math.min(drawn.length, i + 12); for (let k = a; k < i; k++) drawn[k].layers.mask = layers[k]; paint(false); for (let k = a; k < i; k++) drawn[k].layers.mask = 2; } if (i > from) await breathe(); }
+    drawn.forEach((o, i) => { o.layers.mask = layers[i]; }); if (key.castShadow && !dead) { paint(true); await breathe(); }
+    tiny.dispose(); was.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; }); };
   const prepare = async () => {
-    hooks.load(0.45); await breathe();
+    await breathe(); await starry(); if (dead) return;
     for (const t0 = performance.now(); (stage === 0 || wantText) && performance.now() - t0 < 6000; await breathe()) { if (dead) return; settle(); }
     // Los nombres de los países se preparan ya en los tres idiomas: cambiar de idioma no cuesta nada después
     for (const l of ["es", "pt", "en"]) if (!words.has(l)) { build(l); for (const t0 = performance.now(); wantText && performance.now() - t0 < 2500; await breathe()) { if (dead) return; settle(); } }
-    wantText = false; showNames(); hooks.load(0.6); await breathe(); let saved: number[] | null = null; try { saved = sessionStorage.getItem(memo())?.split(",").map(Number) ?? null; } catch { /* sin almacenamiento */ }
+    wantText = false; showNames(); await breathe(); let saved: number[] | null = null; try { const s = localStorage.getItem(memo())?.split(",").map(Number); if (s && Date.now() - s[2] < 2592e5) saved = s; } catch { /* sin almacenamiento */ }
     if (saved) { trim = saved[1]; apply(saved[0]); }
-    key.castShadow = Q.shadow > 0; await compile(); if (dead) return; hooks.load(0.75); await breathe(); warm(); done();
+    key.castShadow = Q.shadow > 0; await compile(); if (dead) return; await breathe(); await warm(); if (dead) return;
     // El nivel se elige una sola vez, con el momento más pesado, y es el mejor que este equipo mueve a 60 por segundo
     if (!saved && level < LOW) {
-      let worst = 0, top = 0; for (let i = 0; i < SHOTS.length; i++) { await breathe(); if (dead) return; pose(i); const ms = cost(); if (ms > top) { top = ms; worst = i; } hooks.load(0.75 + 0.03 * (i + 1)); }
-      const at = async (n: number) => { const glow = !!Q.glow; apply(n); key.castShadow = Q.shadow > 0; if (glow !== !!Q.glow) await compile(); await breathe(); return cost(); }; pose(worst);
+      let worst = 0, top = 0; for (let i = 0; i < SHOTS.length; i++) { await breathe(); if (dead) return; pose(i); const ms = await cost(); if (ms > top) { top = ms; worst = i; } }
+      const at = async (n: number) => { const glow = !!Q.glow; apply(n); key.castShadow = Q.shadow > 0; if (glow !== !!Q.glow) await compile(); return cost(); }; pose(worst);
       if (top > 13) { while (level < LOW && top > 13) { top = await at(level + 1); if (dead) return; } } else while (level > 0) { const ms = await at(level - 1); if (dead) return; if (ms > 11) { await at(level + 1); break; } }
-      warm(); done(); keep();
+      await warm(); if (dead) return; keep();
     }
-    for (let i = 0; i < SHOTS.length; i++) { pose(i); render(performance.now()); } done(); hooks.load(1); await breathe(); if (dead) return;
+    for (let i = 0; i < SHOTS.length; i++) { pose(i); render(performance.now()); done(); await breathe(); if (dead) return; }
     pose(first); haze.a = 0; if (calm) { act.shield = 1; act.lost = 1; }
     // Primera escena: Cori se desprende del Sol
     if (!calm && first === 0) { from = copy(to!); from.cori.copy(SUN).add(V(-60, 10, 150)); from.v[27] = Math.log(8); from.pos.add(V(-140, 30, 190)); go.k = go.c = 0; go.hop = 0; cur = copy(from); tl = createTimeline().add(go, { k: 1, duration: 3200, ease: "outCubic" }, 0).add(go, { c: 1, duration: 2600, ease: "outBack(1.4)" }, 500); setTimeout(() => { bump(sunM, 1800); bump(corM, 1800); }, 300); } else enter(first, 200);
