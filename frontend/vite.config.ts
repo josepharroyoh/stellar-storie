@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { mapa } from './mapa'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), mapa()],
   server: {
     port: 5173,
     proxy: {
