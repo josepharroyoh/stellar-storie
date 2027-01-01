@@ -8,7 +8,7 @@ export const LANG_NAME: Record<Lang, string> = { es: "Español", pt: "Português
 type Panel = { visual: string; text: string; fact: string };
 type Copy = {
   home: string; team: string; menu: string; openMenu: string; closeMenu: string; language: string;
-  previous: string; next: string; listen: string; stop: string; zoomIn: string; zoomOut: string; more: string; close: string; moment: string;
+  previous: string; next: string; mute: string; unmute: string; volume: string; zoomIn: string; zoomOut: string; more: string; close: string; moment: string;
   teamLead: string; links: string; people: Record<string, { role: string; location: string; bio: string }>; story: Panel[];
 };
 
@@ -17,7 +17,7 @@ const w = (k: string, s: string) => `<span class='highlight-${k}'>${s}</span>`;
 
 const en: Copy = {
   home: "Home", team: "Team", menu: "Main menu", openMenu: "Open menu", closeMenu: "Close menu", language: "Language",
-  previous: "Previous", next: "Next", listen: "Listen", stop: "Stop", zoomIn: "Zoom in", zoomOut: "Zoom out", more: "Did you know?", close: "Close", moment: "Moment",
+  previous: "Previous", next: "Next", mute: "Mute", unmute: "Turn sound on", volume: "Volume", zoomIn: "Zoom in", zoomOut: "Zoom out", more: "Did you know?", close: "Close", moment: "Moment",
   teamLead: "Meet the people behind the project", links: "Links of",
   people: {
     f: { role: "Web Development", location: "São Paulo - Brazil", bio: "Direct-entry PhD student in Electrical & Computer Engineering (CRAAM/Mackenzie, Brazil). I specialize in the atmospheric electric field (PG), the Global Electric Circuit, and their coupling with space weather. I integrate ground-based PG measurements with satellite datasets (ISCCP, LIS/OTD, GLM) and neural-network models, with applications to dust-storm early warning and air quality." },
@@ -50,7 +50,7 @@ const en: Copy = {
 
 const es: Copy = {
   home: "Inicio", team: "Equipo", menu: "Menú principal", openMenu: "Abrir menú", closeMenu: "Cerrar menú", language: "Idioma",
-  previous: "Anterior", next: "Siguiente", listen: "Escuchar", stop: "Parar", zoomIn: "Acercar", zoomOut: "Alejar", more: "¿Sabías que…?", close: "Cerrar", moment: "Momento",
+  previous: "Anterior", next: "Siguiente", mute: "Silenciar", unmute: "Activar sonido", volume: "Volumen", zoomIn: "Acercar", zoomOut: "Alejar", more: "¿Sabías que…?", close: "Cerrar", moment: "Momento",
   teamLead: "Conoce a las personas detrás del proyecto", links: "Enlaces de",
   people: {
     f: { role: "Desarrollo web", location: "São Paulo - Brasil", bio: "Estudiante de doctorado directo en Ingeniería Eléctrica y Computación (CRAAM/Mackenzie, Brasil). Me especializo en el campo eléctrico atmosférico (PG), el Circuito Eléctrico Global y su relación con el clima espacial. Integro mediciones de PG en tierra con datos de satélite (ISCCP, LIS/OTD, GLM) y modelos de redes neuronales, con aplicaciones en la alerta temprana de tormentas de polvo y la calidad del aire." },
@@ -83,7 +83,7 @@ const es: Copy = {
 
 const pt: Copy = {
   home: "Início", team: "Equipe", menu: "Menu principal", openMenu: "Abrir menu", closeMenu: "Fechar menu", language: "Idioma",
-  previous: "Anterior", next: "Próximo", listen: "Ouvir", stop: "Parar", zoomIn: "Aproximar", zoomOut: "Afastar", more: "Você sabia?", close: "Fechar", moment: "Momento",
+  previous: "Anterior", next: "Próximo", mute: "Silenciar", unmute: "Ativar som", volume: "Volume", zoomIn: "Aproximar", zoomOut: "Afastar", more: "Você sabia?", close: "Fechar", moment: "Momento",
   teamLead: "Conheça as pessoas por trás do projeto", links: "Links de",
   people: {
     f: { role: "Desenvolvimento web", location: "São Paulo - Brasil", bio: "Estudante de doutorado direto em Engenharia Elétrica e Computação (CRAAM/Mackenzie, Brasil). Sou especializado no campo elétrico atmosférico (PG), no Circuito Elétrico Global e na sua relação com o clima espacial. Integro medições de PG em solo com dados de satélite (ISCCP, LIS/OTD, GLM) e modelos de redes neurais, com aplicações no alerta antecipado de tempestades de poeira e na qualidade do ar." },
@@ -124,6 +124,6 @@ export function firstLang(): Lang {
   return "en";
 }
 
-type Ctx = { lang: Lang; setLang: (l: Lang) => void; voice: boolean; setVoice: (v: boolean) => void };
-export const AppCtx = createContext<Ctx>({ lang: "en", setLang: () => {}, voice: false, setVoice: () => {} });
+type Ctx = { lang: Lang; setLang: (l: Lang) => void; voice: boolean; setVoice: (v: boolean) => void; volume: number; setVolume: (v: number) => void };
+export const AppCtx = createContext<Ctx>({ lang: "en", setLang: () => {}, voice: false, setVoice: () => {}, volume: 1, setVolume: () => {} });
 export const useApp = () => { const c = useContext(AppCtx); return { ...c, t: COPY[c.lang] }; };

@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { animate, createScope, createTimeline, onScroll, splitText, stagger } from "animejs";
 import { asset } from "../asset";
+import { unboot } from "../boot";
 import { useApp } from "../i18n";
 
 const team = [
@@ -45,6 +46,7 @@ const Rider = ({ id }: { id: string }) => id === "f"
 export default function Equipo() {
   const { t, lang } = useApp(), root = useRef<HTMLDivElement | null>(null);
 
+  useEffect(unboot, []);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const scope = createScope({ root: root.current! }).add(() => {
