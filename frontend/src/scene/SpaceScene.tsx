@@ -1,6 +1,5 @@
 // src/scene/SpaceScene.tsx — conecta el mundo 3D con la página
 import { useEffect, useRef } from "react";
-import { load } from "../boot";
 import { createWorld } from "./world";
 import type { World } from "./world";
 
@@ -17,7 +16,7 @@ export default function SpaceScene({ step, zoom, lang, open, card, free, marker,
         card: () => card.current,
         mark: (x, y) => { const m = marker.current; if (m) m.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; },
         country: (name, x, y) => { const p = tip.current; if (!p) return; p.dataset.on = name ? "1" : ""; if (name) { p.textContent = name; p.style.transform = `translate(${x}px,${y}px)`; } },
-        load, ready: onReady,
+        ready: onReady,
       }, first.current.step, first.current.lang);
     } catch (e) { console.warn(e); el.classList.add("no-webgl"); onReady(); }
     return () => { world.current?.destroy(); world.current = null; };
