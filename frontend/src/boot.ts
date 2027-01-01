@@ -6,4 +6,4 @@ export function load(part: number) {
   b.querySelector<HTMLElement>(".line i")!.style.transform = `translateX(${(part - 1) * 100}%)`; b.querySelector<HTMLElement>(".ride")!.style.transform = `translateX(${part * 100}%)`;
 }
 export function boot() { const b = el(); if (b?.classList.contains("off")) { load(0.1); b.classList.remove("off"); } }
-export function unboot() { el()?.classList.add("off"); dispatchEvent(new Event("boot-done")); }
+export function unboot() { el()?.classList.add("off"); }
