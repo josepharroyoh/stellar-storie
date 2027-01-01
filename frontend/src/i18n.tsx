@@ -21,7 +21,7 @@ const en: Copy = {
   teamLead: "Meet the people behind the project", links: "Links of",
   people: {
     f: { role: "Web Development", location: "São Paulo - Brazil", bio: "Direct-entry PhD student in Electrical & Computer Engineering (CRAAM/Mackenzie, Brazil). I specialize in the atmospheric electric field (PG), the Global Electric Circuit, and their coupling with space weather. I integrate ground-based PG measurements with satellite datasets (ISCCP, LIS/OTD, GLM) and neural-network models, with applications to dust-storm early warning and air quality." },
-    a: { role: "Web Development", location: "Ica, Perú", bio: "With a Bachelor's degree in Physical Sciences, my training exposed me to the challenge of managing large-scale databases at CIEASEST, which gave me a solid foundation in analysis and automation. To overcome the limitations of local infrastructure, I now specialize in AWS to design and deploy robust data pipelines in the cloud" },
+    a: { role: "Web Development", location: "Ica, Perú", bio: "Master's scholarship student in Electrical and Computer Engineering (CRAAM/Mackenzie, Brazil). I work in data analysis and machine learning: I automate processes, build data pipelines and create interactive dashboards. I work with Python, SQL, Power BI, scikit-learn, BigQuery and cloud services such as AWS, Google Cloud and Azure." },
   },
   story: [
     { visual: "The sun, big and bright. A huge wave of energy, Cori, breaks away from it.",
@@ -54,7 +54,7 @@ const es: Copy = {
   teamLead: "Conoce a las personas detrás del proyecto", links: "Enlaces de",
   people: {
     f: { role: "Desarrollo web", location: "São Paulo - Brasil", bio: "Estudiante de doctorado directo en Ingeniería Eléctrica y Computación (CRAAM/Mackenzie, Brasil). Me especializo en el campo eléctrico atmosférico (PG), el Circuito Eléctrico Global y su relación con el clima espacial. Integro mediciones de PG en tierra con datos de satélite (ISCCP, LIS/OTD, GLM) y modelos de redes neuronales, con aplicaciones en la alerta temprana de tormentas de polvo y la calidad del aire." },
-    a: { role: "Desarrollo web", location: "Ica, Perú", bio: "Soy bachiller en Ciencias Físicas. Mi formación me enfrentó al reto de gestionar bases de datos a gran escala en el CIEASEST, lo que me dio una base sólida en análisis y automatización. Para superar las limitaciones de la infraestructura local, ahora me especializo en AWS para diseñar y desplegar flujos de datos robustos en la nube." },
+    a: { role: "Desarrollo web", location: "Ica, Perú", bio: "Estudiante becado de la maestría en Ingeniería Eléctrica y Computación (CRAAM/Mackenzie, Brasil). Me dedico al análisis de datos y al aprendizaje automático: automatizo procesos, construyo flujos de datos y creo paneles interactivos. Trabajo con Python, SQL, Power BI, scikit-learn, BigQuery y servicios en la nube como AWS, Google Cloud y Azure." },
   },
   story: [
     { visual: "El Sol, grande y brillante. Una enorme ola de energía, Cori, se desprende de él.",
@@ -87,7 +87,7 @@ const pt: Copy = {
   teamLead: "Conheça as pessoas por trás do projeto", links: "Links de",
   people: {
     f: { role: "Desenvolvimento web", location: "São Paulo - Brasil", bio: "Estudante de doutorado direto em Engenharia Elétrica e Computação (CRAAM/Mackenzie, Brasil). Sou especializado no campo elétrico atmosférico (PG), no Circuito Elétrico Global e na sua relação com o clima espacial. Integro medições de PG em solo com dados de satélite (ISCCP, LIS/OTD, GLM) e modelos de redes neurais, com aplicações no alerta antecipado de tempestades de poeira e na qualidade do ar." },
-    a: { role: "Desenvolvimento web", location: "Ica, Peru", bio: "Sou bacharel em Ciências Físicas. Minha formação me colocou diante do desafio de gerenciar bancos de dados de grande escala no CIEASEST, o que me deu uma base sólida em análise e automação. Para superar as limitações da infraestrutura local, hoje me especializo em AWS para projetar e implantar pipelines de dados robustos na nuvem." },
+    a: { role: "Desenvolvimento web", location: "Ica, Peru", bio: "Estudante bolsista do mestrado em Engenharia Elétrica e Computação (CRAAM/Mackenzie, Brasil). Trabalho com análise de dados e aprendizado de máquina: automatizo processos, construo fluxos de dados e crio painéis interativos. Uso Python, SQL, Power BI, scikit-learn, BigQuery e serviços em nuvem como AWS, Google Cloud e Azure." },
   },
   story: [
     { visual: "O Sol, grande e brilhante. Uma enorme onda de energia, Cori, se desprende dele.",
