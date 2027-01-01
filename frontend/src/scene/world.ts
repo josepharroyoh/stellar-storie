@@ -158,6 +158,8 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   const shM = sh(S.shieldVert, S.shieldFrag, {}, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); const shield = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), shM); shield.scale.set(10.4, 5.9, 6); shield.renderOrder = 8; iss.g.add(shield);
   const jet = makePlane(), jetRig = new THREE.Group(); jetRig.add(jet.g); jetRig.rotation.set(0.26, 0.4, 0.05); jetRig.scale.setScalar(1.08); const jetG = put(jetRig, "sky"), seaC = makeCloudSea(); jetG.add(seaC.g);
   const farm = makeFarm(), farmG = put(farm.g, "farm"), city = makeCity(), cityG = put(city.g, "city");
+  // La lámpara de la ciudad cuelga del mundo y solo se enciende allí: si apareciera y desapareciera, habría que preparar cada material dos veces
+  let lamp: THREE.PointLight | null = null; cityG.traverse((o) => { if ((o as THREE.PointLight).isPointLight) lamp = o as THREE.PointLight; }); const glow = lamp as THREE.PointLight | null, shine = glow?.intensity ?? 0; if (glow) scene.attach(glow);
   const curtains = [[0, -58, 150, 40, 9, 0], [-14, -72, 180, 52, 14, 2.1], [20, -86, 200, 62, 18, 4.4]].map(([x, z, w, h, y, ph]) => { const m = sh(S.curtainVert, S.curtainFrag, { ph }, ADD); const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h, 140, 6), m); p.position.set(x, y + h / 2 - 9, z); p.renderOrder = 1; p.frustumCulled = false; city.g.add(p); return m; });
   bake(iss.g, [...iss.wings, iss.arm, iss.head]); bake(jet.g); bake(farm.tractor, [...farm.wheels, farm.farmer.g, farm.farmer.head, farm.farmer.l, farm.farmer.r]);
   [...farm.pops, farm.sat].forEach((o) => bake(o, [farm.blades, ...farm.sheep])); const folk = [city.op, ...city.crowd]; city.pops.forEach((o) => bake(o, folk.flatMap((p) => [p.g, p.head, p.l, p.r])));
@@ -212,7 +214,7 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
 
   // ——— Llegada y salida de cada lugar ———
   // Solo se dibuja un lugar a la vez
-  let here: Place = SHOTS[first].at; const settleIn = () => { here = SHOTS[step].at; (Object.keys(groups) as Place[]).forEach((p) => { const g = groups[p]; if (g) g.visible = p === here; }); };
+  let here: Place = SHOTS[first].at; const settleIn = () => { here = SHOTS[step].at; (Object.keys(groups) as Place[]).forEach((p) => { const g = groups[p]; if (g) g.visible = p === here; }); if (glow) glow.intensity = here === "city" ? shine : 0; };
   settleIn();
   const pop = (list: Pop[], delay: number) => { if (calm) return; list.forEach((o) => o.scale.setScalar(0.001)); list.forEach((o, i) => { const s = o.userData.s0 ?? 1, a = { s: 0.001 }; animate(a, { s, duration: 900, delay: delay + i * 26, ease: "outBack(1.7)", onUpdate: () => o.scale.setScalar(a.s) }); }); };
   const act = { shield: 0, wave: 0, roll: 0, jump: 0, lights: 1, sheep: 0, op: 0, coriHop: 0, squash: 1, lost: 0 };
