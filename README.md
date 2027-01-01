@@ -13,9 +13,6 @@ Acompaña a Cori, una nube de energía que sale del Sol, y descubre qué pasa cu
 
 ![NASA Space Apps 2025](https://img.shields.io/badge/NASA_Space_Apps-2025-1b1150?style=flat-square)
 ![Idiomas](https://img.shields.io/badge/idiomas-ES_·_PT_·_EN-ff8a1f?style=flat-square)
-![React](https://img.shields.io/badge/React-19-1f7fd6?style=flat-square&logo=react&logoColor=white)
-![Three.js](https://img.shields.io/badge/Three.js-3D-1b1150?style=flat-square&logo=threedotjs&logoColor=white)
-![Cloudflare Pages](https://img.shields.io/badge/Cloudflare-Pages-ff8a1f?style=flat-square&logo=cloudflare&logoColor=white)
 
 </div>
 
@@ -74,25 +71,6 @@ El cuento muestra el clima espacial desde los ojos de quienes lo viven: astronau
 </td>
 </tr>
 </table>
-
-## 🛠️ Cómo está hecho
-
-| Parte | Herramientas |
-|:--|:--|
-| Página | React 19, TypeScript y Vite |
-| Mundo 3D | Three.js y three-globe |
-| Animaciones | anime.js |
-| Voces | ElevenLabs |
-| Publicación | Cloudflare Pages |
-
-Para abrirlo en tu computadora necesitas Node.js 22:
-
-~~~bash
-git clone https://github.com/josepharroyoh/stellar-storie.git
-cd stellar-storie/frontend
-npm ci
-npm run dev
-~~~
 
 ## 🔭 Fuentes
 
