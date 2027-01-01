@@ -1,5 +1,5 @@
 // src/App.tsx
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BrowserRouter, MemoryRouter, Navigate, Routes, Route } from "react-router-dom";
 import Header from "./components/Header";
 import Equipo from "./pages/Equipo";
@@ -23,7 +23,11 @@ export default function App() {
   const setVoice = useCallback((v: boolean) => setSound((s) => ({ voice: v, volume: v && !s.volume ? 0.7 : s.volume })), []);
   const setVolume = useCallback((v: number) => setSound({ voice: v > 0, volume: v }), []);
   useEffect(() => { setLevel(volume); try { localStorage.setItem("sound", JSON.stringify({ voice, volume })); } catch { /* sin almacenamiento */ } }, [voice, volume]);
-  const setLang = useCallback((l: Lang) => { keep(l); try { localStorage.setItem("lang", l); } catch { /* sin almacenamiento */ } }, []);
+  const swap = useRef(0);
+  // El texto se apaga, cambia de idioma cuando ya no se ve y vuelve a encenderse
+  const setLang = useCallback((l: Lang) => {
+    const root = document.documentElement; root.dataset.swap = ""; clearTimeout(swap.current);
+    swap.current = window.setTimeout(() => { keep(l); swap.current = window.setTimeout(() => { delete root.dataset.swap; }, 40); }, 160); try { localStorage.setItem("lang", l); } catch { /* sin almacenamiento */ } }, []);
   useEffect(() => { document.documentElement.lang = lang === "pt" ? "pt-BR" : lang; }, [lang]);
   useEffect(() => hush, []);
   const ctx = useMemo(() => ({ lang, setLang, voice, setVoice, volume, setVolume }), [lang, setLang, voice, setVoice, volume, setVolume]);
