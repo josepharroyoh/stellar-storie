@@ -4,7 +4,7 @@ import TIMES from "./voz/tiempos.json"; // por idioma y momento: [letra donde em
 
 const FILES = import.meta.glob("./voz/*/*.mp3", { query: "?url", import: "default", eager: true }) as Record<string, string>;
 const LOCALE: Record<Lang, string[]> = { es: ["es-PE", "es-MX", "es-US", "es-419", "es-CO", "es-AR", "es-ES", "es"], pt: ["pt-BR", "pt-PT", "pt"], en: ["en-US", "en-GB", "en"] };
-let ticket = 0, volume = 1, blocked = false, holding = false, start: (() => void) | null = null;
+let ticket = 0, volume = 1, blocked = false, start: (() => void) | null = null;
 
 // Un solo reproductor para todo el cuento: así el permiso del primer toque vale para todos los momentos, también en iPhone
 const player = typeof Audio === "undefined" ? null : new Audio();
@@ -15,7 +15,7 @@ export function setLevel(v: number) { volume = v; if (player) player.volume = v;
 // Si el navegador no deja sonar al entrar, se queda en silencio hasta que la persona lo active con el control de arriba, y solo con él
 export const isBlocked = () => blocked;
 function block(on: boolean) { if (on === blocked) return; blocked = on; dispatchEvent(new CustomEvent("sound-blocked", { detail: on })); }
-export function wake() { block(false); if (!holding) start?.(); }
+export function wake() { block(false); start?.(); }
 
 const synth = () => (typeof speechSynthesis === "undefined" ? null : speechSynthesis);
 export const canSpeak = () => Object.keys(FILES).length > 0 || !!synth();
@@ -29,8 +29,6 @@ function pickVoice(lang: Lang) {
 }
 
 export function hush() { ticket++; start = null; player?.pause(); synth()?.cancel(); }
-/** Deja la narración en espera mientras se lee otra cosa, y la sigue donde iba */
-export function hold(on: boolean) { holding = on; if (on) { player?.pause(); synth()?.pause(); } else { if (!blocked) start?.(); synth()?.resume(); } }
 
 /** Lee un texto y avisa por qué letra va, para resaltar la palabra */
 export function say(lang: Lang, moment: number, text: string, onChar: (i: number) => void, onEnd: () => void) {
@@ -40,7 +38,7 @@ export function say(lang: Lang, moment: number, text: string, onChar: (i: number
     const follow = () => { if (mine !== ticket || a.ended || a.paused) return; let at = -1; for (const [c, t] of marks) if (t <= a.currentTime + 0.05) at = c; if (at >= 0) onChar(at); requestAnimationFrame(follow); }; a.onplaying = follow;
     a.onended = end; a.onerror = end; a.src = file; a.volume = volume;
     start = () => void a.play().catch((e) => { if (mine !== ticket) return; if (e.name === "NotAllowedError") block(true); else if (e.name !== "AbortError") end(); });
-    if (!holding && !blocked) start(); return;
+    if (!blocked) start(); return;
   }
   const s = synth(); if (!s) return end();
   const go = () => {
