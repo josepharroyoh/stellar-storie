@@ -5,7 +5,7 @@ import { useApp } from "../i18n";
 import { hush, say } from "../voice";
 
 export default function Story({ step, on }: { step: number; on: boolean }) {
-  const { t, lang, voice } = useApp(), p = t.story[step], root = useRef<HTMLDivElement | null>(null), words = useRef<{ el: HTMLElement; from: number; to: number }[]>([]), plain = useRef("");
+  const { t, lang, voice } = useApp(), p = t.story[step], root = useRef<HTMLDivElement | null>(null), words = useRef<{ el: HTMLElement; from: number; to: number }[]>([]), plain = useRef(""), told = useRef("");
 
   useEffect(() => {
     const el = root.current!, main = el.querySelector<HTMLElement>(".panel-text")!, calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -23,8 +23,8 @@ export default function Story({ step, on }: { step: number; on: boolean }) {
   }, [p, step, on]);
 
   useEffect(() => {
-    if (!voice || !on) return; const clear = () => words.current.forEach((w) => w.el.classList.remove("now"));
-    const id = setTimeout(() => say(lang, step + 1, plain.current, (i) => words.current.forEach((w) => w.el.classList.toggle("now", i >= w.from && i < w.to + 1)), clear), 1100);
+    if (!on) return; const key = lang + step, wait = told.current === key ? 150 : 1100; told.current = key; if (!voice) return; const clear = () => words.current.forEach((w) => w.el.classList.remove("now"));
+    const id = setTimeout(() => say(lang, step + 1, plain.current, (i) => words.current.forEach((w) => w.el.classList.toggle("now", i >= w.from && i < w.to + 1)), clear), wait);
     return () => { clearTimeout(id); hush(); clear(); };
   }, [voice, lang, step, on]);
 
