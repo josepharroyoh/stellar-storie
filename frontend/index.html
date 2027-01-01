@@ -7,33 +7,47 @@
     <title>Stellar Storie</title>
     <style>
       body{ background:#07061a; }
-      #boot{ position:fixed; inset:0; z-index:300; display:grid; place-content:center; justify-items:center; gap:26px; color:#f4f1ff; background:radial-gradient(circle at 50% 42%,#1c1350,#07061a 62%); transition:opacity .6s,visibility .6s; }
+      @font-face{ font-family:"Grandstander"; font-weight:800; font-display:swap; src:url("./node_modules/@fontsource/grandstander/files/grandstander-latin-800-normal.woff2") format("woff2"); }
+      /* Cori viaja en arco del Sol a la Tierra, sobre la misma curva que la ruta del cuento. Todo se mueve solo con CSS, transform y opacity,
+         también los números: así no espera al trabajo que prepara la escena. --d es lo que tardó la última carga */
+      #boot{ --w:min(720px,86vw,118vh); position:fixed; inset:0; z-index:300; overflow:hidden; display:grid; place-content:center; color:#f4f1ff; background:radial-gradient(70% 90% at 50% 115%,#4a2a86 0,#241458 42%,transparent 75%),#07061a; transition:opacity .5s .12s,visibility .5s .12s; }
       #boot.off{ opacity:0; visibility:hidden; }
-      #boot .way{ position:relative; width:min(460px,70vw); height:64px; }
-      #boot .way>i{ position:absolute; top:50%; border-radius:50%; translate:0 -50%; }
-      #boot .s{ left:-34px; width:58px; height:58px; background:radial-gradient(circle at 35% 35%,#fff1b0,#ffc857 45%,#ff7a2e); box-shadow:0 0 34px #ff8a2e; }
-      #boot .e{ right:-28px; width:42px; height:42px; background:radial-gradient(circle at 30% 35%,#7bd389 0 26%,transparent 27%),radial-gradient(circle at 72% 66%,#ffc857 0 20%,transparent 21%),#1f7fd6; box-shadow:0 0 22px #59b8ff; }
-      #boot .line{ position:absolute; inset:29px 26px 29px 30px; border-radius:3px; overflow:hidden; background:rgba(255,255,255,.16); }
-      /* Todo se mueve solo con CSS y transform: así no espera al trabajo que prepara la escena. --d es lo que tardó la última carga */
-      #boot .line i,#boot .ride,#boot .bob{ will-change:transform; }
-      #boot .line i{ display:block; height:100%; background:#ffc857; animation:fill var(--d,7s) linear both,creep 30s var(--d,7s) ease-out forwards; }
-      #boot .ride{ position:absolute; inset:0 60px 0 36px; animation:trip var(--d,7s) linear both,trip2 30s var(--d,7s) ease-out forwards; }
-      #boot .bob{ position:absolute; left:-27px; top:5px; width:54px; height:54px; animation:bob .9s ease-in-out infinite alternate; }
-      #boot svg{ display:block; width:100%; height:100%; }
-      @keyframes fill{ from{ transform:translateX(-96%); } to{ transform:translateX(-12%); } } @keyframes creep{ from{ transform:translateX(-12%); } to{ transform:translateX(-2%); } }
-      @keyframes trip{ from{ transform:translateX(4%); } to{ transform:translateX(88%); } } @keyframes trip2{ from{ transform:translateX(88%); } to{ transform:translateX(98%); } }
-      @keyframes bob{ from{ transform:translateY(4px) rotate(-6deg); } to{ transform:translateY(-5px) rotate(6deg); } }
-      #boot p{ margin:0; font:700 20px/1.3 Andika,"Trebuchet MS",sans-serif; }
-      @media(prefers-reduced-motion:reduce){ #boot *{ animation:none!important; transition:none!important; } }
+      #boot .dust{ position:absolute; inset:0; background:radial-gradient(1.6px 1.6px at 40px 60px,#fff,transparent),radial-gradient(1.2px 1.2px at 170px 190px,#cfd6ff,transparent),radial-gradient(2px 2px at 260px 90px,#ffe9b8,transparent),radial-gradient(1.2px 1.2px at 330px 260px,#fff,transparent); background-size:380px 310px; opacity:.55; }
+      #boot .dust+.dust{ background-size:530px 430px; background-position:120px 80px; animation:twinkle 2.4s ease-in-out infinite alternate; }
+      #boot .way{ position:relative; width:var(--w); height:calc(var(--w)*.5); }
+      #boot .way>svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+      #boot .ride{ position:absolute; left:50%; top:calc(var(--w)*.08); width:0; height:calc(var(--w)*.7779); transform-origin:50% 100%; will-change:transform; animation:trip var(--d,4s) linear both,trip2 24s var(--d,4s) ease-out forwards; }
+      #boot .tail{ position:absolute; right:0; top:calc(var(--w)*-.012); width:calc(var(--w)*.3); height:calc(var(--w)*.085); overflow:visible; }
+      #boot .bob{ position:absolute; left:calc(var(--w)*-.06); top:calc(var(--w)*-.06); width:calc(var(--w)*.12); height:calc(var(--w)*.12); animation:bob .8s ease-in-out infinite alternate; }
+      #boot .bob svg{ display:block; width:100%; height:100%; }
+      #boot .num{ position:absolute; left:0; right:0; top:calc(var(--w)*.235); height:1em; display:flex; justify-content:center; align-items:flex-start; overflow:hidden; font:800 calc(var(--w)*.16)/1 Grandstander,"Trebuchet MS",sans-serif; color:#ffc857; }
+      #boot .num>div{ width:1.95em; margin-left:-.62em; height:1em; text-align:right; white-space:pre; will-change:transform; animation:count var(--d,4s) steps(88) both,count2 24s var(--d,4s) steps(10) forwards; }
+      #boot .num>span{ margin-left:.08em; font-size:.55em; line-height:1.82; color:#fff; opacity:.75; }
+      #boot p{ position:absolute; left:0; right:0; top:calc(var(--w)*.235 + var(--w)*.18); margin:0; text-align:center; font:400 clamp(16px,calc(var(--w)*.032),22px)/1.35 Andika,"Trebuchet MS",sans-serif; }
+      @keyframes trip{ from{ transform:rotate(-34deg); } to{ transform:rotate(25.84deg); } } @keyframes trip2{ from{ transform:rotate(25.84deg); } to{ transform:rotate(32.64deg); } }
+      @keyframes count{ from{ transform:translateY(0); } to{ transform:translateY(-88em); } } @keyframes count2{ from{ transform:translateY(-88em); } to{ transform:translateY(-98em); } }
+      @keyframes bob{ from{ transform:translateY(5%) rotate(-7deg); } to{ transform:translateY(-6%) rotate(7deg); } }
+      @keyframes twinkle{ from{ opacity:.15; } to{ opacity:.8; } }
+      @media(prefers-reduced-motion:reduce){ #boot *{ animation:none!important; transition:none!important; } #boot .num{ visibility:hidden; } }
     </style>
   </head>
   <body>
     <div id="boot" role="status">
-      <div class="way" aria-hidden="true"><i class="s"></i><i class="e"></i><div class="line"><i></i></div><div class="ride"><div class="bob"><svg viewBox="0 0 40 40"><path d="M34 20c0 9-6 14-14 14S3 29 5 20 2 9 12 10s6-6 12-3 10 5 10 13z" fill="#ff9a2e"/><circle cx="21" cy="20" r="10" fill="#ffe08a"/><circle cx="17.5" cy="19" r="1.9" fill="#43121c"/><circle cx="25" cy="19" r="1.9" fill="#43121c"/><path d="M18 23q3 3.4 6 0" stroke="#43121c" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg></div></div></div>
-      <p></p>
+      <i class="dust" aria-hidden="true"></i><i class="dust" aria-hidden="true"></i>
+      <div class="way">
+        <svg viewBox="0 0 1000 500" aria-hidden="true"><defs><radialGradient id="bs" cx=".36" cy=".34" r=".7"><stop stop-color="#fff3c0"/><stop offset=".5" stop-color="#ffc857"/><stop offset="1" stop-color="#ff7a2e"/></radialGradient><radialGradient id="bg"><stop offset=".45" stop-color="#ff9a3e" stop-opacity=".7"/><stop offset="1" stop-color="#ff7a2e" stop-opacity="0"/></radialGradient><radialGradient id="ba"><stop offset=".55" stop-color="#6cc6ff" stop-opacity=".7"/><stop offset="1" stop-color="#59b8ff" stop-opacity="0"/></radialGradient><clipPath id="bc"><circle cx="1000.0" cy="262.0" r="42"/></clipPath></defs>
+          <path d="M-0.0 262.0A777.9 777.9 0 0 1 1000.0 262.0" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="5" stroke-linecap="round"/><g fill="#8d7fd0"><circle cx="208.6" cy="136.6" r="5"/><circle cx="351.6" cy="94.3" r="5"/><circle cx="500.0" cy="80.0" r="5"/><circle cx="648.4" cy="94.3" r="5"/><circle cx="791.4" cy="136.6" r="5"/></g>
+          <circle cx="-0.0" cy="262.0" r="118" fill="url(#bg)"/><circle cx="-0.0" cy="262.0" r="60" fill="url(#bs)"/>
+          <circle cx="1000.0" cy="262.0" r="76" fill="url(#ba)"/><g clip-path="url(#bc)"><circle cx="1000.0" cy="262.0" r="42" fill="#1f7fd6"/><g transform="translate(1000.0 262.0)"><path d="M-44-22q16-20 34-12 12 6 2 18t-4 20q-16 4-22-8t-10-18z" fill="#7bd389"/><path d="M8 8q18-10 26 2t-6 24-20 2-0-28z" fill="#ffc857"/><path d="M10-34q16-4 22 8-10 8-20 4t-2-12z" fill="#ff8a5b"/></g></g></svg>
+        <div class="ride" aria-hidden="true"><svg class="tail" viewBox="0 0 300 85"><defs><linearGradient id="bt"><stop stop-color="#ffb14a" stop-opacity="0"/><stop offset="1" stop-color="#ffd874"/></linearGradient></defs><path d="M33.9 58.9A777.9 777.9 0 0 1 300 12" fill="none" stroke="url(#bt)" stroke-width="13" stroke-linecap="round"/></svg>
+          <div class="bob"><svg viewBox="0 0 40 40"><path d="M34 20c0 9-6 14-14 14S3 29 5 20 2 9 12 10s6-6 12-3 10 5 10 13z" fill="#ff9a2e"/><circle cx="21" cy="20" r="10" fill="#ffe08a"/><circle cx="17.5" cy="19" r="1.9" fill="#43121c"/><circle cx="25" cy="19" r="1.9" fill="#43121c"/><path d="M18 23q3 3.4 6 0" stroke="#43121c" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg></div></div>
+        <div class="num" aria-hidden="true"><div></div><span>%</span></div>
+        <p></p>
+      </div>
     </div>
     <script>
       (function () {
+        for (var n = "", i = 0; i <= 100; i++) n += i + "\n"; document.querySelector("#boot .num div").textContent = n;
         var l = ""; try { l = localStorage.getItem("lang") || ""; } catch (e) {}
         try { var d = +localStorage.getItem("carga"); if (d > 0) document.getElementById("boot").style.setProperty("--d", Math.min(15, Math.max(1.5, d)) + "s"); } catch (e) {}
         var all = [l].concat(navigator.languages || [navigator.language]).map(function (x) { return (x || "").slice(0, 2).toLowerCase(); }).filter(function (x) { return /^(es|pt|en)$/.test(x); });
