@@ -10,8 +10,9 @@ export default function Rail({ step, total, label, go }: Props) {
   const cori = useRef<HTMLElement | null>(null), done = useRef<SVGPathElement | null>(null), pos = useRef({ u: LEFT });
   useEffect(() => {
     const to = LEFT + (SPAN * step) / (total - 1), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const b = cori.current!, W = b.parentElement!.clientWidth, H = b.parentElement!.clientHeight; b.style.left = to * 100 + "%"; b.style.top = y(to) + "%";
     const draw = () => {
-      const u = pos.current.u; if (cori.current) { cori.current.style.left = u * 100 + "%"; cori.current.style.top = y(u) + "%"; }
+      const u = pos.current.u; b.style.transform = `translate(${((u - to) * W).toFixed(1)}px,${(((y(u) - y(to)) / 100) * H).toFixed(1)}px)`;
       let d = ""; for (let i = 0; i <= 40; i++) { const k = LEFT + ((u - LEFT) * i) / 40; d += (i ? "L" : "M") + (k * 1000).toFixed(1) + " " + y(k).toFixed(2); } done.current?.setAttribute("d", d);
     };
     const a = animate(pos.current, { u: to, duration: calm ? 0 : 2400, ease: "inOutCubic", onUpdate: draw, onComplete: draw }); draw();
