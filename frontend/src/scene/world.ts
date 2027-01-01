@@ -59,7 +59,7 @@ const LAND = ["#ffc857", "#ff8a5b", "#7bd389", "#38b6a5", "#f26d85", "#b8de6f", 
 const landColor = (n = "") => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return LAND[h % LAND.length]; };
 const inOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
-export type WorldHooks = { free: () => DOMRect | undefined; mark: (x: number, y: number) => void; country: (name: string, x: number, y: number) => void; load: (part: number) => void; ready: () => void };
+export type WorldHooks = { free: () => DOMRect | undefined; card: () => HTMLElement | null; mark: (x: number, y: number) => void; country: (name: string, x: number, y: number) => void; load: (part: number) => void; ready: () => void };
 
 export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, lang0: string) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -116,13 +116,15 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
     .labelsData(labels()).labelText("text").labelLat("lat").labelLng("lng").labelAltitude(0.016).labelIncludeDot(false).labelSize("s").labelResolution(1).labelColor(() => "rgba(30,24,66,0.95)").labelsTransitionDuration(0);
   earth.add(globe);
   // Al estar listos, los 177 países pasan a ser tres dibujos: tierra, fronteras y rótulos
-  const landG = new THREE.Group(), textM = new THREE.MeshBasicMaterial({ color: "#1e1842" }), text = new THREE.Mesh(new THREE.BufferGeometry(), textM), lift = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: "#fffbe8", emissive: "#fff3c8", emissiveIntensity: 0.35, roughness: 0.8 })); lift.visible = false; earth.add(landG, text, lift);
-  const caps = new Map<any, THREE.BufferGeometry>(); let stage = 0, wantText = true;
+  const landG = new THREE.Group(), textM = new THREE.MeshBasicMaterial({ color: "#1e1842" }), text = new THREE.Group(), words = new Map<string, THREE.Mesh>(), lift = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: "#fffbe8", emissive: "#fff3c8", emissiveIntensity: 0.35, roughness: 0.8 })); lift.visible = false; earth.add(landG, text, lift);
+  const caps = new Map<any, THREE.BufferGeometry>(); let stage = 0, wantText = true, building = lang0, tongue = lang0;
+  const showNames = () => { setNames(tongue); words.forEach((m, l) => { m.visible = l === tongue; }); };
+  const build = (l: string) => { building = l; setNames(l); wantText = true; globe.labelsData(labels()); };
   const settle = () => {
     if (stage === 0) { const objs: any[] = []; globe.traverse((o: any) => { if (o.__globeObjType === "polygon") objs.push(o); }); if (objs.length < countries.length || !objs.at(-1).children.some((o: any) => o.geometry?.attributes?.position)) return; const { faces, lines } = bakeGlobe(globe, "polygon"); if (!faces) return;
       objs.forEach((o) => { const d = o.__data?.data ?? o.__data, k = bakeGlobe(o, "polygon").faces; if (d && k) { o.updateMatrixWorld(true); k.applyMatrix4(new THREE.Matrix4().copy(globe.matrixWorld).invert().multiply(o.matrixWorld)); caps.set(d, k); } });
       landG.add(new THREE.Mesh(faces, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); if (lines) landG.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: "#282254", transparent: true, opacity: 0.6 }))); globe.polygonsData([]); stage = 1; }
-    if (wantText) { let n = 0; globe.traverse((o: any) => { if (o.__globeObjType === "label") n++; }); if (n < countries.length) return; const { faces } = bakeGlobe(globe, "label"); if (faces) { text.geometry.dispose(); text.geometry = faces; wantText = false; globe.labelsData([]); } }
+    if (wantText) { let n = 0; globe.traverse((o: any) => { if (o.__globeObjType === "label") n++; }); if (n < countries.length) return; const { faces } = bakeGlobe(globe, "label"); if (faces) { const m = new THREE.Mesh(faces, textM); words.set(building, m); text.add(m); wantText = false; globe.labelsData([]); showNames(); } }
   };
   const airM = sh(S.airVert, S.airFrag, { col: new THREE.Color("#7cc4ff") }, { side: THREE.BackSide, blending: THREE.AdditiveBlending }); const air = new THREE.Mesh(new THREE.SphereGeometry(116, 64, 48), airM); earth.add(air);
   const puffs = makeEarthClouds(); earth.add(puffs);
@@ -185,10 +187,15 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   const info = gl.getContext().getExtension("WEBGL_debug_renderer_info"), chip = info ? String(gl.getContext().getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
   let level = /swiftshader|basic render|llvmpipe|software/i.test(chip) ? LOW : /intel(?!.*arc)|mali|adreno|powervr|radeon\(tm\) (graphics|vega)/i.test(chip) ? 3 : 1, Q = LEVELS[level];
   const quality = (n: number) => { level = n; Q = LEVELS[n]; gl.setPixelRatio(Math.min(devicePixelRatio || 1, Q.px) * trim); if (rt.samples !== Q.msaa && Q.glow) { composer.renderTarget1.samples = composer.renderTarget2.samples = Q.msaa; composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); } if (key.shadow.mapSize.x !== Q.shadow && Q.shadow) { key.shadow.mapSize.setScalar(Q.shadow); key.shadow.map?.dispose(); key.shadow.map = null; } };
+  // Cuando se abre la tarjeta, la escena entera se aparta: se encoge lo justo y se centra en el hueco que queda libre
+  const room = { r: 0, was: 0, k: 1, x: 0, y: 0 }; let roomTl: ReturnType<typeof createTimeline> | null = null;
+  const place = () => { const c = hooks.card(); if (!c) return; if (c.offsetWidth < W * 0.6) { const l = c.offsetLeft + c.offsetWidth + 16; room.k = (W - l) / W; room.x = l / 2; room.y = 0; } else { const t = c.offsetTop + c.offsetHeight + 4; room.k = Math.max(0.3, (fh - t) / fh); room.x = 0; room.y = t / 2; } };
+  const lens = () => { const r = (room.was = room.r), k = 1 + (room.k - 1) * r; cam.fov = 2 * Math.atan(T15 * H / (fh * k)) * 180 / Math.PI; cam.aspect = W / H; cam.setViewOffset(W, H, -room.x * r, H / 2 - (y0 + fh / 2 + room.y * r), W, H); cam.updateProjectionMatrix(); };
+  const makeRoom = (open: boolean) => { place(); roomTl?.pause(); roomTl = createTimeline().add(room, { r: open ? 1 : 0, duration: calm ? 1 : 700, ease: "inOutSine" }, 0); if (open && room.r === 1) lens(); };
   const measure = () => {
     W = el.clientWidth || 1; H = el.clientHeight || 1; const r = hooks.free(), top = el.getBoundingClientRect().top; y0 = r ? r.top - top : 0; fh = Math.max(150, r ? r.height : H); fw = W; tall = fw / fh < 1.15;
     gl.setSize(W, H, false); if (Q.glow) { composer.setPixelRatio(gl.getPixelRatio()); composer.setSize(W, H); bloom.setSize(W * Q.glow, H * Q.glow); }
-    cam.fov = 2 * Math.atan(Math.tan(15 * Math.PI / 180) * H / fh) * 180 / Math.PI; cam.aspect = W / H; cam.setViewOffset(W, H, 0, H / 2 - (y0 + fh / 2), W, H); cam.updateProjectionMatrix(); windM.uniforms.px.value = gl.getPixelRatio() * H / 700;
+    place(); lens(); windM.uniforms.px.value = gl.getPixelRatio() * H / 700;
     to = target(step); if (!cur || go.k >= 1) { from = copy(to); cur = copy(to); }
   };
   quality(level); const ro = new ResizeObserver(measure); ro.observe(el); measure();
@@ -252,6 +259,7 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
     const dt = THREE.MathUtils.clamp((now - prev) / 1000, 0, 0.05); prev = Math.max(prev, now); if (!calm) time.value += dt; const t = time.value; if (go.k < 1 || go.c < 1) blend();
     const s = merged(step), e = 1 - Math.exp(-dt * 5), v = cur.v; zoom += (zoomGoal - zoom) * (calm ? 1 : e);
     par.x += (par.gx - par.x) * e * 0.6; par.y += (par.gy - par.y) * e * 0.6; if (!drag) { orb.gy *= Math.exp(-dt * 0.35); orb.gx *= Math.exp(-dt * 0.35); } orb.y += (orb.gy - orb.y) * e; orb.x += (orb.gx - orb.x) * e;
+    if (room.r !== room.was) lens();
     // Cámara: gira alrededor de lo que se está contando
     const yaw = orb.y + (calm ? 0 : par.x * -0.12), pitch = orb.x + (calm ? 0 : par.y * -0.05); rt3.set(1, 0, 0).applyQuaternion(cur.q); q1.setFromAxisAngle(cur.n, yaw).multiply(new THREE.Quaternion().setFromAxisAngle(rt3, pitch));
     cam.position.copy(p3.copy(cur.pos).sub(cur.pivot).divideScalar(zoom).applyQuaternion(q1)).add(cur.pivot); cam.quaternion.copy(q1).multiply(cur.q); cam.updateMatrixWorld();
@@ -282,7 +290,7 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
     // Ciudad
     if (cityG.visible) { const flick = act.lights * (1 - 0.35 * Math.max(0, Math.sin(t * 0.9)) ** 24); city.lit.forEach((m, i) => { m.emissiveIntensity = 1.15 * (i % 2 ? act.lights : flick); }); curtains.forEach((m, i) => { m.uniforms.o.value = v[23] * [1, 0.75, 0.6][i]; }); city.sparks.forEach((m, i) => { const w = city.wires[i % 6]; w.getPoint((i * 0.37 + t * 0.32) % 1, m.position); m.scale.setScalar(0.7 + act.lights * 0.5); }); city.op.head.rotation.y = -0.5 + Math.sin(t * 0.7) * 0.35; city.op.r.rotation.x = -1.2 + Math.sin(t * 9) * 0.09 - act.op * 1.4; city.op.l.rotation.x = -1.2 + Math.cos(t * 8) * 0.09; city.crowd.forEach((p, i) => { p.g.position.y = Math.max(0, Math.sin(t * 3 + i * 2)) ** 8 * (i === 1 ? 0.22 : 0.08); }); if (shot++ % 3 === 0) drawScreen(t); }
     // Marcador "+" pegado a su objeto
-    v2.copy(world(s, s.mark)).project(cam); hooks.mark(THREE.MathUtils.clamp(((v2.x + 1) / 2) * W, 40, fw - 40), THREE.MathUtils.clamp(((1 - v2.y) / 2) * H - y0, 26, fh - 40));
+    v2.copy(world(s, s.mark)).project(cam); hooks.mark(THREE.MathUtils.clamp(((v2.x + 1) / 2) * W, 40 + room.x * 2 * room.r, fw - 40), THREE.MathUtils.clamp(((1 - v2.y) / 2) * H - y0, 26 + room.y * 2 * room.r, fh - 40));
     if (Q.glow) composer.render(dt); else gl.render(scene, cam);
   };
   // ——— Antes de empezar: todo se monta, se compila y se mide detrás de la pantalla de carga, para que nada se detenga después ———
@@ -298,7 +306,9 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   const prepare = async () => {
     hooks.load(0.45); await breathe();
     for (const t0 = performance.now(); (stage === 0 || wantText) && performance.now() - t0 < 6000; await breathe()) { if (dead) return; settle(); }
-    hooks.load(0.6); await breathe(); let saved: number[] | null = null; try { saved = sessionStorage.getItem(memo())?.split(",").map(Number) ?? null; } catch { /* sin almacenamiento */ }
+    // Los nombres de los países se preparan ya en los tres idiomas: cambiar de idioma no cuesta nada después
+    for (const l of ["es", "pt", "en"]) if (!words.has(l)) { build(l); for (const t0 = performance.now(); wantText && performance.now() - t0 < 2500; await breathe()) { if (dead) return; settle(); } }
+    wantText = false; showNames(); hooks.load(0.6); await breathe(); let saved: number[] | null = null; try { saved = sessionStorage.getItem(memo())?.split(",").map(Number) ?? null; } catch { /* sin almacenamiento */ }
     if (saved) { trim = saved[1]; apply(saved[0]); }
     key.castShadow = Q.shadow > 0; await compile(); if (dead) return; hooks.load(0.75); await breathe(); warm(); done();
     // El nivel se elige una sola vez, con el momento más pesado, y es el mejor que este equipo mueve a 60 por segundo
@@ -326,8 +336,8 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   prepare().catch((e) => { console.warn(e); hooks.ready(); });
 
   return {
-    goTo, cheer, zoom: (z: number) => { zoomGoal = z; }, lang: (l: string) => { setNames(l); wantText = true; globe.labelsData(labels()); },
-    destroy: () => { dead = true; cancelAnimationFrame(raf); tl?.pause(); ro.disconnect(); el.removeEventListener("pointerdown", down); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); globe._destructor?.(); scene.traverse((o: any) => { o.geometry?.dispose?.(); [o.material].flat().forEach((m: any) => { m?.map?.dispose?.(); m?.dispose?.(); }); }); composer.dispose(); cube.dispose(); gl.dispose(); gl.domElement.remove(); },
+    goTo, cheer, zoom: (z: number) => { zoomGoal = z; }, lang: (l: string) => { tongue = l; if (words.size) showNames(); }, room: makeRoom,
+    destroy: () => { dead = true; cancelAnimationFrame(raf); tl?.pause(); roomTl?.pause(); ro.disconnect(); el.removeEventListener("pointerdown", down); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); globe._destructor?.(); scene.traverse((o: any) => { o.geometry?.dispose?.(); [o.material].flat().forEach((m: any) => { m?.map?.dispose?.(); m?.dispose?.(); }); }); composer.dispose(); cube.dispose(); gl.dispose(); gl.domElement.remove(); },
   };
 }
 export type World = ReturnType<typeof createWorld>;
