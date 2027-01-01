@@ -3,18 +3,24 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import Cockpit from "../components/Cockpit";
 import Rail from "../components/Rail";
 import Story from "../components/Story";
+import { boot, load, unboot } from "../boot";
 import { useApp } from "../i18n";
 import "./Home.css";
 
 // El texto aparece enseguida; la escena 3D se descarga aparte. Si no llega, el cuento se lee igual
-const NoScene: typeof import("../scene/SpaceScene").default = () => <div className="space no-webgl" />;
-const SpaceScene = lazy(() => import("../scene/SpaceScene").catch(() => ({ default: NoScene })));
+const NoScene: typeof import("../scene/SpaceScene").default = ({ onReady }) => { useEffect(onReady, [onReady]); return <div className="space no-webgl" />; };
+const scene = () => import("../scene/SpaceScene").then((m) => { load(0.3); return m; }).catch(() => ({ default: NoScene }));
+const early = location.pathname === "/" ? scene() : null, SpaceScene = lazy(() => early ?? scene());
 
 export default function Home() {
   const { t, lang } = useApp(), total = t.story.length;
-  const [step, setStep] = useState(0), [zoom, setZoom] = useState(1), [fact, setFact] = useState(false);
+  const [step, setStep] = useState(0), [zoom, setZoom] = useState(1), [fact, setFact] = useState(false), [ready, setReady] = useState(false);
   const free = useRef<HTMLDivElement | null>(null), marker = useRef<HTMLDivElement | null>(null), tip = useRef<HTMLDivElement | null>(null);
   const go = useCallback((f: (s: number) => number) => { setFact(false); setZoom(1); setStep((s) => Math.max(0, Math.min(total - 1, f(s)))); }, [total]);
+
+  // La pantalla de carga se queda hasta que el mundo 3D está listo del todo
+  const onReady = useCallback(() => { setReady(true); unboot(); }, []);
+  useEffect(() => { boot(); const id = setTimeout(onReady, 20000); return () => { clearTimeout(id); unboot(); }; }, [onReady]);
 
   // Flechas del teclado, rueda del ratón y deslizar el dedo sobre el texto
   useEffect(() => {
@@ -26,8 +32,8 @@ export default function Home() {
   }, [go]);
 
   return (
-    <div className="home" data-step={step + 1}>
-      <Suspense fallback={null}><SpaceScene step={step} zoom={zoom} lang={lang} free={free} marker={marker} tip={tip} /></Suspense>
+    <div className="home" data-step={step + 1} data-ready={ready || undefined}>
+      <Suspense fallback={null}><SpaceScene step={step} zoom={zoom} lang={lang} free={free} marker={marker} tip={tip} onReady={onReady} /></Suspense>
 
       <div className="free" ref={free}>
         <Cockpit />
@@ -46,7 +52,7 @@ export default function Home() {
         <Rail step={step} total={total} label={t.moment} go={(i) => go(() => i)} />
         <div className="page-turn">
           <button type="button" className="prev" onClick={() => go((s) => s - 1)} disabled={step === 0}><Arrow back /><span>{t.previous}</span></button>
-          <Story step={step} />
+          <Story step={step} on={ready} />
           <button type="button" className="next" onClick={() => go((s) => s + 1)} disabled={step === total - 1}><span>{t.next}</span><Arrow /></button>
         </div>
       </div>
