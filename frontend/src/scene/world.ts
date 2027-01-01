@@ -312,8 +312,8 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   // Dos cuadros seguidos y un respiro, dos veces: la tarjeta gráfica queda libre entre medias y la carga sigue fluida
   const PLACES = [0, 2, 3, 4, 5], cost = async (times = 2) => { let best = 1e9; for (let i = 0; i < times && !dead; i++) { await breathe(); render(performance.now()); done(); const t0 = performance.now(); render(t0); done(); best = Math.min(best, performance.now() - t0); } return best; };
   const apply = (n: number) => { quality(n); measure(); };
-  // El nivel elegido se recuerda un mes: al recargar no hay que volver a medir. En el celular la barra del navegador cambia el alto, así que cuenta la pantalla entera
-  const memo = () => ["nivel", chip, ...(matchMedia("(pointer:coarse)").matches ? [screen.width, screen.height, W > H] : [W, H]), devicePixelRatio].join("|"), keep = () => { try { localStorage.setItem(memo(), [level, trim, Date.now()].join()); } catch { /* sin almacenamiento */ } };
+  // El nivel elegido se recuerda un mes (un día si salió bajo, por si el equipo estaba ocupado): al recargar no hay que volver a medir. En el celular la barra del navegador cambia el alto, así que cuenta la pantalla entera
+  const memo = () => ["nivel2", chip, ...(matchMedia("(pointer:coarse)").matches ? [screen.width, screen.height, W > H] : [W, H]), devicePixelRatio].join("|"), keep = () => { try { localStorage.setItem(memo(), [level, trim, Date.now()].join()); } catch { /* sin almacenamiento */ } };
   const compile = async () => { gl.setRenderTarget(Q.glow ? composer.renderTarget1 : null); const all = gl.compileAsync(scene, cam); gl.setRenderTarget(null); await Promise.race([all, new Promise((ok) => setTimeout(ok, 8000))]); };
   // Dibuja todo una vez, también lo que aún no se ve, para que texturas y mallas ya estén en la tarjeta gráfica
   // Va por tandas y sobre un lienzo diminuto: así no cuesta casi nada pintar y ningún cuadro se alarga
@@ -328,14 +328,16 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   const prepare = async () => {
     const fonts = Promise.race([document.fonts?.load('700 46px Andika').catch(() => null), new Promise((ok) => setTimeout(ok, 1500))]);
     await breathe(); await starry(); if (dead) return; await loadMap().catch((e) => console.warn(e)); await fonts; await breathe(); if (dead) return;
-    showNames(); await breathe(); let saved: number[] | null = null; try { const s = localStorage.getItem(memo())?.split(",").map(Number); if (s && Date.now() - s[2] < 2592e6) saved = s; } catch { /* sin almacenamiento */ }
+    showNames(); await breathe(); let saved: number[] | null = null; try { const s = localStorage.getItem(memo())?.split(",").map(Number); if (s && Date.now() - s[2] < (s[0] > 4 ? 864e5 : 2592e6)) saved = s; } catch { /* sin almacenamiento */ }
     if (saved) { trim = saved[1]; apply(saved[0]); }
     key.castShadow = Q.shadow > 0; await compile(); if (dead) return; await breathe(); await warm(); if (dead) return;
     // El nivel se elige una sola vez, con el momento más pesado, y es el mejor que este equipo mueve a 60 por segundo
     if (!saved && level < LOW) {
       let worst = 0, top = 0; for (const i of PLACES) { pose(i); const ms = await cost(1); if (dead) return; if (ms > top) { top = ms; worst = i; } }
       const at = async (n: number) => { const glow = !!Q.glow; apply(n); key.castShadow = Q.shadow > 0; if (glow !== !!Q.glow || !Q.shadow) await compile(); return cost(); }; pose(worst);
-      if (top > 13) { while (level < LOW && top > 13) { top = await at(level + 1); if (dead) return; } } else while (level > 0) { const ms = await at(level - 1); if (dead) return; if (ms > 11) { await at(level + 1); break; } }
+      // Una tarjeta recién despierta tarda más: antes de bajar la nitidez se repite la medida, y al nivel borroso solo se llega si de verdad no puede
+      if (top > 13) top = await cost(4); if (dead) return;
+      if (top > 13) { while (level < LOW && top > (level + 1 === LOW ? 30 : 13)) { top = await at(level + 1); if (dead) return; } } else while (level > 0) { const ms = await at(level - 1); if (dead) return; if (ms > 11) { await at(level + 1); break; } }
       if (Q.glow || !Q.shadow) await warm(); if (dead) return; keep();
     }
     for (const i of PLACES) { pose(i); render(performance.now()); done(); await breathe(); if (dead) return; }
