@@ -5,6 +5,7 @@ import Rail from "../components/Rail";
 import Story from "../components/Story";
 import { boot, load, unboot } from "../boot";
 import { useApp } from "../i18n";
+import { hold } from "../voice";
 import "./Home.css";
 
 // El texto aparece enseguida; la escena 3D se descarga aparte. Si no llega, el cuento se lee igual
@@ -22,9 +23,12 @@ export default function Home() {
   const onReady = useCallback(() => { setReady(true); unboot(); }, []);
   useEffect(() => { boot(); const id = setTimeout(onReady, 20000); return () => { clearTimeout(id); unboot(); }; }, [onReady]);
 
+  // Mientras se lee el dato curioso, la voz espera
+  useEffect(() => { if (!fact) return; hold(true); return () => hold(false); }, [fact]);
+
   // Flechas del teclado, rueda del ratón y deslizar el dedo sobre el texto
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "ArrowRight") go((s) => s + 1); if (e.key === "ArrowLeft") go((s) => s - 1); if (e.key === "Escape") setFact(false); };
+    const onKey = (e: KeyboardEvent) => { if ((e.target as HTMLElement).tagName === "INPUT") return; if (e.key === "ArrowRight") go((s) => s + 1); if (e.key === "ArrowLeft") go((s) => s - 1); if (e.key === "Escape") setFact(false); };
     let sum = 0, rest = 0; const onWheel = (e: WheelEvent) => { if (e.ctrlKey || e.timeStamp < rest) return; sum += e.deltaY; if (Math.abs(sum) > 90) { const d = Math.sign(sum); sum = 0; rest = e.timeStamp + 1500; go((s) => s + d); } };
     let x0 = 0, y0 = 0, on = false; const start = (e: TouchEvent) => { on = !!(e.target as HTMLElement).closest?.(".horizon"); x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }; const end = (e: TouchEvent) => { const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; if (on && Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) go((s) => s + (dx < 0 ? 1 : -1)); };
     addEventListener("keydown", onKey); addEventListener("wheel", onWheel, { passive: true }); addEventListener("touchstart", start, { passive: true }); addEventListener("touchend", end, { passive: true });
@@ -40,7 +44,6 @@ export default function Home() {
         <div className="marker" ref={marker} key={step} data-open={fact || undefined}>
           <button type="button" className="spark" aria-expanded={fact} aria-label={t.more} onClick={() => setFact((v) => !v)}><i>?</i></button>
         </div>
-        {fact && <div className="fact" role="status"><strong>{t.more}</strong><p>{t.story[step].fact}</p><button type="button" aria-label={t.close} onClick={() => setFact(false)}>×</button></div>}
         <div className="earth-zoom">
           <button type="button" onClick={() => setZoom((z) => Math.min(1.8, +(z + 0.2).toFixed(1)))} aria-label={t.zoomIn}>+</button>
           <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} aria-label={t.zoomOut}>−</button>
@@ -52,7 +55,11 @@ export default function Home() {
         <Rail step={step} total={total} label={t.moment} go={(i) => go(() => i)} />
         <div className="page-turn">
           <button type="button" className="prev" onClick={() => go((s) => s - 1)} disabled={step === 0}><Arrow back /><span>{t.previous}</span></button>
-          <Story step={step} on={ready} />
+          {/* El dato ocupa el sitio del texto, nunca el de la escena */}
+          <div className="tale" data-flip={fact || undefined}>
+            <Story step={step} on={ready} />
+            {fact && <div className="fact" role="status"><strong>{t.more}</strong><p>{t.story[step].fact}</p><button type="button" aria-label={t.close} onClick={() => setFact(false)}>×</button></div>}
+          </div>
           <button type="button" className="next" onClick={() => go((s) => s + 1)} disabled={step === total - 1}><span>{t.next}</span><Arrow /></button>
         </div>
       </div>
