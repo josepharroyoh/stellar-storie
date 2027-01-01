@@ -46,7 +46,7 @@ const Rider = ({ id }: { id: string }) => id === "f"
 export default function Equipo() {
   const { t, lang } = useApp(), root = useRef<HTMLDivElement | null>(null);
 
-  useEffect(unboot, []);
+  useEffect(() => unboot(), []);
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const scope = createScope({ root: root.current! }).add(() => {
@@ -70,7 +70,7 @@ export default function Equipo() {
   return (
     <div className="team" ref={root} key={lang}>
       <div className="stars" aria-hidden="true" />
-      <header className="team-head"><img className="crest" src={asset("logo.svg")} alt="CACHIMIRZ" width="552" height="396" /><h1>{t.team}</h1><p>{t.teamLead}</p></header>
+      <header className="team-head"><h1>{t.team}</h1><p>{t.teamLead}</p></header>
       {team.map((m) => { const p = t.people[m.id]; return (
         <article className="crew" data-id={m.id} key={m.id}>
           <div className="window">
