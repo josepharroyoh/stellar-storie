@@ -21,20 +21,30 @@ button,a{ -webkit-tap-highlight-color:transparent; }
 .brand img{ width:auto; height:60px; filter:drop-shadow(0 2px 8px rgba(5,6,30,.45)); }
 .menu,.menu nav,.langs{ display:flex; align-items:center; gap:4px; }
 .menu{ gap:10px; }
-.menu nav,.langs,.listen,.hamb{ background:rgba(16,20,58,.62); border-radius:26px; }
+.menu nav,.langs,.hamb{ background:rgba(16,20,58,.62); border-radius:26px; }
 .menu nav,.langs{ padding:4px; }
-.menu a,.langs button,.listen{ min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 18px; border:0; border-radius:22px; background:none; color:var(--text); font:700 17px/1 var(--read); text-decoration:none; cursor:pointer; transition:background .2s,color .2s; }
+.menu a,.langs button{ min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:0 18px; border:0; border-radius:22px; background:none; color:var(--text); font:700 17px/1 var(--read); text-decoration:none; cursor:pointer; transition:background .2s,color .2s; }
 .langs button{ padding:0 12px; min-width:46px; font-size:16px; }
-.menu a:hover,.langs button:hover,.listen:hover{ background:rgba(255,255,255,.18); }
+.menu a:hover,.langs button:hover{ background:rgba(255,255,255,.18); }
 .menu a.active,.langs [aria-pressed="true"]{ background:var(--sun); color:#2b1236; }
-.listen{ min-height:52px; background:rgba(16,20,58,.62); border-radius:26px; padding:0 20px 0 16px; }
-.listen[aria-pressed="true"]{ background:#fffaf0; color:#2b1236; }
-.waves{ animation:waves 1s ease-in-out infinite alternate; } @keyframes waves{ from{ opacity:.35; } }
+.sound{ display:flex; align-items:center; position:relative; background:rgba(16,20,58,.62); border-radius:26px; }
+.sound button{ width:52px; height:52px; display:grid; place-items:center; padding:0; border:0; border-radius:50%; background:none; color:var(--text); cursor:pointer; transition:background .2s,color .2s; }
+.sound button:hover{ background:rgba(255,255,255,.18); } .sound[data-on] button{ color:var(--sun); }
+.sound[data-wait] button{ animation:call 1.1s ease-in-out infinite alternate; } @keyframes call{ to{ transform:scale(1.14); color:var(--sun); } }
+.vol{ width:0; height:52px; overflow:hidden; opacity:0; visibility:hidden; display:flex; align-items:center; transition:width .3s ease,opacity .25s,visibility .3s; }
+.sound[data-show] .vol,.sound:focus-within:has(:focus-visible) .vol{ width:136px; opacity:1; visibility:visible; }
+@media(hover:hover){ .sound:hover .vol{ width:136px; opacity:1; visibility:visible; } }
+.vol input{ flex:none; width:112px; height:44px; margin:0 0 0 6px; appearance:none; background:none; cursor:pointer; }
+.vol input::-webkit-slider-runnable-track{ height:8px; border-radius:4px; background:linear-gradient(90deg,var(--sun) var(--v),rgba(255,255,255,.28) var(--v)); }
+.vol input::-webkit-slider-thumb{ appearance:none; width:22px; height:22px; margin-top:-7px; border-radius:50%; background:#fffaf0; }
+.vol input::-moz-range-track{ height:8px; border-radius:4px; background:linear-gradient(90deg,var(--sun) var(--v),rgba(255,255,255,.28) var(--v)); }
+.vol input::-moz-range-thumb{ width:22px; height:22px; border:0; border-radius:50%; background:#fffaf0; }
 .hamb{ display:none; width:52px; height:52px; border:0; padding:0; cursor:pointer; place-content:center; gap:5px; }
 .hamb i{ width:24px; height:3px; border-radius:3px; background:var(--text); transition:transform .22s,opacity .22s; }
 .hamb.open i:nth-child(1){ transform:translateY(8px) rotate(45deg); } .hamb.open i:nth-child(2){ opacity:0; } .hamb.open i:nth-child(3){ transform:translateY(-8px) rotate(-45deg); }
 @media(max-width:900px){
-  .hamb{ display:grid; } .listen span{ display:none; } .listen{ width:52px; padding:0; }
+  .hamb{ display:grid; }
+  .vol{ position:absolute; right:0; top:60px; z-index:2; border-radius:26px; background:var(--panel); }
   .menu{ position:absolute; right:0; left:0; top:62px; flex-direction:column; align-items:stretch; padding:12px; border-radius:28px; background:var(--panel); box-shadow:0 18px 50px rgba(0,0,0,.5); visibility:hidden; opacity:0; transform:translateY(-10px); transition:opacity .2s,transform .2s,visibility .2s; }
   .menu.show{ visibility:visible; opacity:1; transform:none; }
   .menu nav{ flex-direction:column; align-items:stretch; background:none; padding:0; } .menu a{ min-height:52px; } .langs button{ flex:1; }
