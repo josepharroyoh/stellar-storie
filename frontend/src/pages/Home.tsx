@@ -3,14 +3,13 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react"
 import Cockpit from "../components/Cockpit";
 import Rail from "../components/Rail";
 import Story from "../components/Story";
-import { boot, load, unboot } from "../boot";
+import { boot, unboot } from "../boot";
 import { useApp } from "../i18n";
-import { hold } from "../voice";
 import "./Home.css";
 
 // El texto aparece enseguida; la escena 3D se descarga aparte. Si no llega, el cuento se lee igual
 const NoScene: typeof import("../scene/SpaceScene").default = ({ onReady }) => { useEffect(onReady, [onReady]); return <div className="space no-webgl" />; };
-const scene = () => import("../scene/SpaceScene").then((m) => { load(0.3); return m; }).catch(() => ({ default: NoScene }));
+const scene = () => import("../scene/SpaceScene").catch(() => ({ default: NoScene }));
 const early = location.pathname === "/" ? scene() : null, SpaceScene = lazy(() => early ?? scene());
 
 export default function Home() {
@@ -20,11 +19,8 @@ export default function Home() {
   const go = useCallback((f: (s: number) => number) => { setFact(false); setZoom(1); setStep((s) => Math.max(0, Math.min(total - 1, f(s)))); }, [total]);
 
   // La pantalla de carga se queda hasta que el mundo 3D está listo del todo
-  const onReady = useCallback(() => { setReady(true); unboot(); }, []);
+  const onReady = useCallback(() => { setReady(true); unboot(true); }, []);
   useEffect(() => { boot(); const id = setTimeout(onReady, 20000); return () => { clearTimeout(id); unboot(); }; }, [onReady]);
-
-  // Mientras se lee el dato curioso, la voz espera
-  useEffect(() => { if (!fact) return; hold(true); return () => hold(false); }, [fact]);
 
   // Flechas del teclado, rueda del ratón y deslizar el dedo sobre el texto
   useEffect(() => {
