@@ -16,7 +16,7 @@ const early = location.pathname === "/" ? scene() : null, SpaceScene = lazy(() =
 export default function Home() {
   const { t, lang } = useApp(), total = t.story.length;
   const [step, setStep] = useState(0), [zoom, setZoom] = useState(1), [fact, setFact] = useState(false), [ready, setReady] = useState(false);
-  const free = useRef<HTMLDivElement | null>(null), marker = useRef<HTMLDivElement | null>(null), tip = useRef<HTMLDivElement | null>(null);
+  const free = useRef<HTMLDivElement | null>(null), marker = useRef<HTMLDivElement | null>(null), tip = useRef<HTMLDivElement | null>(null), card = useRef<HTMLDivElement | null>(null);
   const go = useCallback((f: (s: number) => number) => { setFact(false); setZoom(1); setStep((s) => Math.max(0, Math.min(total - 1, f(s)))); }, [total]);
 
   // La pantalla de carga se queda hasta que el mundo 3D está listo del todo
@@ -37,13 +37,15 @@ export default function Home() {
 
   return (
     <div className="home" data-step={step + 1} data-ready={ready || undefined}>
-      <Suspense fallback={null}><SpaceScene step={step} zoom={zoom} lang={lang} free={free} marker={marker} tip={tip} onReady={onReady} /></Suspense>
+      <Suspense fallback={null}><SpaceScene step={step} zoom={zoom} lang={lang} open={fact} card={card} free={free} marker={marker} tip={tip} onReady={onReady} /></Suspense>
 
       <div className="free" ref={free}>
         <Cockpit />
         <div className="marker" ref={marker} key={step} data-open={fact || undefined}>
           <button type="button" className="spark" aria-expanded={fact} aria-label={t.more} onClick={() => setFact((v) => !v)}><i>?</i></button>
         </div>
+        {/* La escena se aparta para dejarle sitio a la tarjeta: no tapa a nadie, ni el texto */}
+        {fact && <div className="fact" ref={card} role="status"><strong>{t.more}</strong><p>{t.story[step].fact}</p><button type="button" aria-label={t.close} onClick={() => setFact(false)}>×</button></div>}
         <div className="earth-zoom">
           <button type="button" onClick={() => setZoom((z) => Math.min(1.8, +(z + 0.2).toFixed(1)))} aria-label={t.zoomIn}>+</button>
           <button type="button" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))} aria-label={t.zoomOut}>−</button>
@@ -55,11 +57,7 @@ export default function Home() {
         <Rail step={step} total={total} label={t.moment} go={(i) => go(() => i)} />
         <div className="page-turn">
           <button type="button" className="prev" onClick={() => go((s) => s - 1)} disabled={step === 0}><Arrow back /><span>{t.previous}</span></button>
-          {/* El dato ocupa el sitio del texto, nunca el de la escena */}
-          <div className="tale" data-flip={fact || undefined}>
-            <Story step={step} on={ready} />
-            {fact && <div className="fact" role="status"><strong>{t.more}</strong><p>{t.story[step].fact}</p><button type="button" aria-label={t.close} onClick={() => setFact(false)}>×</button></div>}
-          </div>
+          <div className="tale"><Story step={step} on={ready} /></div>
           <button type="button" className="next" onClick={() => go((s) => s + 1)} disabled={step === total - 1}><span>{t.next}</span><Arrow /></button>
         </div>
       </div>
