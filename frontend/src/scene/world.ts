@@ -1,7 +1,6 @@
 // src/scene/world.ts — un solo mundo 3D: el Sol, el viaje y la Tierra, con la granja y la ciudad sobre su superficie.
 // SHOTS dice qué se ve en cada momento; anime.js lleva la cámara, la luz y a Cori de uno a otro.
 import * as THREE from "three";
-import ThreeGlobe from "three-globe";
 import { feature } from "topojson-client";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
@@ -14,7 +13,8 @@ import iso from "./iso.json";
 import * as S from "./shaders";
 import { TILE, canvasTex, ground, makeCity, makeCloudSea, makeEarthClouds, makeFarm, makeISS, makePlane, rowBend } from "./models";
 import type { Pop } from "./models";
-import { bake, bakeGlobe, inside } from "./bake";
+import { bake, inside } from "./bake";
+import { MAP_SCALE, mapa } from "./mapa";
 import { drawFace } from "./face";
 import type { Mood } from "./face";
 
@@ -54,9 +54,6 @@ export const SHOTS: Shot[] = [
     tall: { pos: [-200, 170, 520], look: [14, 38, 0], cori: [0.42, 0.62, 330, 0.3], mark: [-72, 92, 60] } },
 ];
 
-// Paleta de países: cálidos y fríos que se distinguen entre sí sobre el azul del mar
-const LAND = ["#ffc857", "#ff8a5b", "#7bd389", "#38b6a5", "#f26d85", "#b8de6f", "#e9a6e0"];
-const landColor = (n = "") => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return LAND[h % LAND.length]; };
 const inOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
 
 export type WorldHooks = { free: () => DOMRect | undefined; card: () => HTMLElement | null; mark: (x: number, y: number) => void; country: (name: string, x: number, y: number) => void; ready: () => void };
@@ -64,7 +61,7 @@ export type WorldHooks = { free: () => DOMRect | undefined; card: () => HTMLElem
 export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, lang0: string) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6)); el.appendChild(gl.domElement);
+  gl.debug.checkShaderErrors = false; gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6)); el.appendChild(gl.domElement);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 1, 0.5, 6000), time = { value: 0 };
   scene.fog = new THREE.Fog("#000", 40, 9000);
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
@@ -82,7 +79,7 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   { const tmp = new THREE.Scene(), g = new THREE.BoxGeometry(10, 10, 10), m = new THREE.ShaderMaterial({ vertexShader: S.starsVert, fragmentShader: S.starsFrag, side: THREE.BackSide }); tmp.add(new THREE.Mesh(g, m)); starry = async () => {
     // Cada cara del cielo en su propio cuadro, para no frenar la pantalla de carga
     const cc = new THREE.CubeCamera(0.1, 50, cube); cc.coordinateSystem = gl.coordinateSystem; cc.updateCoordinateSystem(); cc.updateMatrixWorld();
-    for (let i = 0; i < 6; i++) { if (dead) return; cube.texture.generateMipmaps = i === 5; gl.setRenderTarget(cube, i); gl.render(tmp, cc.children[i] as THREE.Camera); gl.setRenderTarget(null); await breathe(); }
+    for (let i = 0; i < 6; i++) { if (dead) return; cube.texture.generateMipmaps = i === 5; gl.setRenderTarget(cube, i); gl.render(tmp, cc.children[i] as THREE.Camera); gl.setRenderTarget(null); if (i % 2) await breathe(); }
     g.dispose(); m.dispose();
   }; }
   const skyM = sh(S.skyVert, S.skyFrag, { map: cube.texture, up: V(0, 1, 0), top: new THREE.Color(), mid: new THREE.Color(), low: new THREE.Color(), stars: 1, hor: 0 }, { side: THREE.BackSide, transparent: false, depthTest: false });
@@ -115,22 +112,29 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   const setNames = (l: string) => { try { names = new Intl.DisplayNames([l === "pt" ? "pt-BR" : l], { type: "region" }); } catch { names = null; } };
   setNames(lang0);
   let hover: any = null;
-  const globe = new ThreeGlobe({ animateIn: false, waitForGlobeReady: false })
-    .globeMaterial(new THREE.MeshStandardMaterial({ color: "#1f7fd6", roughness: 0.42, emissive: "#0a3a86", emissiveIntensity: 0.35 })).showGraticules(false).showAtmosphere(false)
-    .polygonsData(countries).polygonCapColor((d: any) => landColor(d.properties?.name)).polygonSideColor(() => "rgba(58,44,96,0.9)").polygonStrokeColor(() => "rgba(40,34,84,0.65)")
-    .polygonAltitude(0.011).polygonsTransitionDuration(0)
-    .labelsData(labels()).labelText("text").labelLat("lat").labelLng("lng").labelAltitude(0.016).labelIncludeDot(false).labelSize("s").labelResolution(1).labelColor(() => "rgba(30,24,66,0.95)").labelsTransitionDuration(0);
-  earth.add(globe);
-  // Al estar listos, los 177 países pasan a ser tres dibujos: tierra, fronteras y rótulos
-  const landG = new THREE.Group(), textM = new THREE.MeshBasicMaterial({ color: "#1e1842" }), text = new THREE.Group(), words = new Map<string, THREE.Mesh>(), lift = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: "#fffbe8", emissive: "#fff3c8", emissiveIntensity: 0.35, roughness: 0.8 })); lift.visible = false; earth.add(landG, text, lift);
-  const caps = new Map<any, THREE.BufferGeometry>(); let stage = 0, wantText = true, building = lang0, tongue = lang0;
-  const showNames = () => { setNames(tongue); words.forEach((m, l) => { m.visible = l === tongue; }); };
-  const build = (l: string) => { building = l; setNames(l); wantText = true; globe.labelsData(labels()); };
-  const settle = () => {
-    if (stage === 0) { const objs: any[] = []; globe.traverse((o: any) => { if (o.__globeObjType === "polygon") objs.push(o); }); if (objs.length < countries.length || !objs.at(-1).children.some((o: any) => o.geometry?.attributes?.position)) return; const { faces, lines } = bakeGlobe(globe, "polygon"); if (!faces) return;
-      objs.forEach((o) => { const d = o.__data?.data ?? o.__data, k = bakeGlobe(o, "polygon").faces; if (d && k) { o.updateMatrixWorld(true); k.applyMatrix4(new THREE.Matrix4().copy(globe.matrixWorld).invert().multiply(o.matrixWorld)); caps.set(d, k); } });
-      landG.add(new THREE.Mesh(faces, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); if (lines) landG.add(new THREE.LineSegments(lines, new THREE.LineBasicMaterial({ color: "#282254", transparent: true, opacity: 0.6 }))); globe.polygonsData([]); stage = 1; }
-    if (wantText) { let n = 0; globe.traverse((o: any) => { if (o.__globeObjType === "label") n++; }); if (n < countries.length) return; const { faces } = bakeGlobe(globe, "label"); if (faces) { const m = new THREE.Mesh(faces, textM); words.set(building, m); text.add(m); wantText = false; globe.labelsData([]); showNames(); } }
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(100, 90, 45), new THREE.MeshStandardMaterial({ color: "#1f7fd6", roughness: 0.42, emissive: "#0a3a86", emissiveIntensity: 0.35 })); earth.add(globe);
+  const coords = (lat: number, lng: number, r: number) => { const p = (90 - lat) * Math.PI / 180, q = (90 - lng) * Math.PI / 180; return V(r * Math.sin(p) * Math.cos(q), r * Math.cos(p), r * Math.sin(p) * Math.sin(q)); };
+  // Los 177 países son dos dibujos, tierra y fronteras, que llegan ya preparados en un archivo
+  const landG = new THREE.Group(), text = new THREE.Group(), words = new Map<string, THREE.Mesh>(), lift = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: "#fffbe8", emissive: "#fff3c8", emissiveIntensity: 0.35, roughness: 0.8 })); lift.visible = false; earth.add(landG, text, lift);
+  const caps = new Map<any, [number, number]>(), faces = new THREE.BufferGeometry(); let tongue = lang0;
+  const loadMap = async () => {
+    const m = await mapa(), n = m.tone.length, pal = m.pal.map((c) => new THREE.Color(c)), rgb = new Float32Array(n * 3), whole = (a: Int16Array) => Float32Array.from(a, (x) => x / MAP_SCALE); for (let i = 0; i < n; i++) pal[m.tone[i]].toArray(rgb, i * 3);
+    faces.setAttribute("position", new THREE.BufferAttribute(whole(m.pos), 3)); faces.setAttribute("normal", new THREE.BufferAttribute(Float32Array.from(m.nor, (x) => x / 127), 3)); faces.setAttribute("color", new THREE.BufferAttribute(rgb, 3)); faces.setIndex(new THREE.BufferAttribute(m.tri, 1));
+    const line = new THREE.BufferGeometry(); line.setAttribute("position", new THREE.BufferAttribute(whole(m.line), 3)); line.setIndex(new THREE.BufferAttribute(m.seg, 1)); countries.forEach((f, i) => { if (m.parts[i * 2 + 1]) caps.set(f, [m.parts[i * 2], m.parts[i * 2 + 1]]); });
+    landG.add(new THREE.Mesh(faces, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), new THREE.LineSegments(line, new THREE.LineBasicMaterial({ color: "#282254", transparent: true, opacity: 0.6 })));
+    lift.geometry.attributes = { position: faces.attributes.position, normal: faces.attributes.normal }; lift.geometry.setIndex(faces.index);
+  };
+  // Los nombres se escriben todos en una sola imagen por idioma, y cada país muestra su trozo
+  const showNames = () => {
+    setNames(tongue); if (!words.has(tongue)) {
+      const PX = 46, ROW = 62, WIDE = 2048, list = labels(), spots: [number, number, number][] = []; let x = 0, y = 0;
+      const tex = canvasTex(WIDE, 2048, (c) => { c.font = `700 ${PX}px Andika,"Trebuchet MS",sans-serif`; c.fillStyle = "#1e1842"; c.textBaseline = "middle"; for (const l of list) { const w = Math.ceil(c.measureText(l.text).width) + 8; if (x + w > WIDE) { x = 0; y += ROW; } c.fillText(l.text, x + 4, y + ROW / 2); spots.push([x, y, w]); x += w; } }); tex.anisotropy = 4;
+      const p = new Float32Array(list.length * 12), uv = new Float32Array(list.length * 8), ix: number[] = [];
+      list.forEach((l, i) => { const [sx, sy, w] = spots[i], k = l.s * 2 * Math.PI * 100 / 360 * 1.36 / PX, o = coords(l.lat, l.lng, 101.6), n = o.clone().normalize(), e = V(0, 1, 0).cross(n).normalize(), u = n.clone().cross(e);
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], j) => { o.clone().addScaledVector(e, a * w * k / 2).addScaledVector(u, b * ROW * k / 2).toArray(p, i * 12 + j * 3); uv[i * 8 + j * 2] = (sx + (a > 0 ? w : 0)) / WIDE; uv[i * 8 + j * 2 + 1] = 1 - (sy + (b < 0 ? ROW : 0)) / 2048; }); ix.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3); });
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })); m.renderOrder = 1; words.set(tongue, m); text.add(m); if (live) gl.initTexture(tex);
+    }
+    words.forEach((m, l) => { m.visible = l === tongue; });
   };
   const airM = sh(S.airVert, S.airFrag, { col: new THREE.Color("#7cc4ff") }, { side: THREE.BackSide, blending: THREE.AdditiveBlending }); const air = new THREE.Mesh(new THREE.SphereGeometry(116, 64, 48), airM); earth.add(air);
   const puffs = makeEarthClouds(); earth.add(puffs);
@@ -143,7 +147,7 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   fieldG.quaternion.copy(BASE);
 
   // Lugares: cada uno con su vertical y su "adelante"
-  const spot = (lat: number, lng: number) => { const p = globe.getCoords(lat, lng, 0); return V(p.x, p.y, p.z).normalize().applyQuaternion(BASE); };
+  const spot = (lat: number, lng: number) => coords(lat, lng, 1).applyQuaternion(BASE);
   const pole = V(0, 1, 0).applyQuaternion(BASE);
   const frame = (n: THREE.Vector3, r: number, ahead: THREE.Vector3) => { const f = ahead.clone().addScaledVector(n, -ahead.dot(n)).normalize(), right = f.clone().cross(n); return new THREE.Matrix4().makeBasis(right, n, f.clone().negate()).setPosition(n.clone().multiplyScalar(r)); };
   const nISS = V(-0.42, 0.62, 0.66).normalize(), nSky = V(-0.55, 0.72, 0.42).normalize();
@@ -248,7 +252,7 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   const touched = () => { const at = SHOTS[step].at; for (const [o, p, f] of TOUCH) if ((p === "any" || p === at) && hits(o())) return f; return null; };
   const ball = new THREE.Sphere(V(), 101);
   const land = () => { if (SHOTS[step].at !== "space" || step === 0) return null; const p = ray.ray.intersectSphere(ball, V()); if (!p) return null; p.applyQuaternion(earth.quaternion.clone().invert()).normalize(); const la = Math.asin(p.y) * 180 / Math.PI, lo = ((90 - Math.atan2(p.z, p.x) * 180 / Math.PI + 540) % 360) - 180; return countries.find((f) => inside(f, lo, la)) ?? null; };
-  const paint = (d: any) => { hover = d; const g = d && caps.get(d); lift.visible = !!g; if (g) { lift.geometry = g; if (!calm) animate(lift.scale, { x: [1, 1.022], y: [1, 1.022], z: [1, 1.022], duration: 320, ease: "outBack(2)" }); else lift.scale.setScalar(1.022); } };
+  const paint = (d: any) => { hover = d; const g = d && caps.get(d); lift.visible = !!g; if (g) { lift.geometry.setDrawRange(g[0], g[1]); if (!calm) animate(lift.scale, { x: [1, 1.022], y: [1, 1.022], z: [1, 1.022], duration: 320, ease: "outBack(2)" }); else lift.scale.setScalar(1.022); } };
   const down = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY, moved: false }; };
   const move = (e: PointerEvent) => {
     if (e.pointerType === "mouse") { par.gx = e.clientX / innerWidth - 0.5; par.gy = 0.5 - e.clientY / innerHeight; }
@@ -278,7 +282,7 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
     sunG.visible = cam.position.x < -500; corona.quaternion.copy(cam.quaternion); sunBall.rotation.y = t * 0.02;
     idle = Math.max(0, idle - dt); if (s.at === "space" && step > 0) { if (!drag) { spinV += (0.035 - spinV) * Math.min(1, dt * 1.5); if (!calm && idle === 0) spin += spinV * dt; } } else spin += (Math.round(spin / 6.28319) * 6.28319 - spin) * Math.min(1, dt * 3);
     earth.quaternion.copy(BASE).multiply(q1.setFromAxisAngle(V(0, 1, 0), spin)); puffs.rotation.y = t * 0.008; puffs.visible = near < 0.6; ovals.visible = v[23] > 0.02 && near < 0.9; aur.uniforms.o.value = v[23] * (1 - near); airM.uniforms.o.value = 1 - near * 0.7; air.visible = near < 0.98; globe.visible = s.at !== "city" && s.at !== "farm" || near < 0.98;
-    text.visible = near < 0.5 && 100 / (alt + 100) / Math.tan(cam.fov * Math.PI / 360) * H / 2 > 190; landG.visible = globe.visible; if (stage === 0 || wantText) settle(); fieldM.opacity = v[24] * 0.34; fieldG.visible = v[24] > 0.02; beadM.opacity = Math.min(1, v[24] * 1.6); if (fieldG.visible) beads.forEach((b) => { const u = (b.p + t * 0.11) % 1; b.c.getPoint(u < 0.5 ? 0.5 - u : u, b.m.position); });
+    text.visible = near < 0.5 && 100 / (alt + 100) / Math.tan(cam.fov * Math.PI / 360) * H / 2 > 190; landG.visible = globe.visible; fieldM.opacity = v[24] * 0.34; fieldG.visible = v[24] > 0.02; beadM.opacity = Math.min(1, v[24] * 1.6); if (fieldG.visible) beads.forEach((b) => { const u = (b.p + t * 0.11) % 1; b.c.getPoint(u < 0.5 ? 0.5 - u : u, b.m.position); });
     windM.uniforms.o.value = v[25]; const ws = here === "space" ? 420 : 60; windM.uniforms.size.value.setScalar(ws); windM.uniforms.at.value.copy(cam.position).addScaledVector(v2.set(0, 0, -1).applyQuaternion(cam.quaternion), ws * 0.5);
     // Cori: siempre de cara, con la cola hacia el Sol y mirando a quien la mira
     const sz = Math.exp(v[27]); cori.position.copy(cur.cori).addScaledVector(cur.n, sz * (Math.sin(t * 1.1) * 0.06 + act.coriHop * 0.35)); cori.quaternion.copy(cam.quaternion); cori.scale.set(sz * (2 - act.squash), sz * act.squash, sz);
@@ -304,36 +308,35 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
   const breathe = () => new Promise<void>((ok) => { let hit = false; const go1 = () => { if (!hit) { hit = true; setTimeout(ok); } }; requestAnimationFrame(go1); setTimeout(go1, 120); });
   const pose = (i: number) => { step = i; to = target(i); from = copy(to); cur = copy(to); go.k = go.c = 1; settleIn(); };
   // Dos cuadros seguidos y un respiro, dos veces: la tarjeta gráfica queda libre entre medias y la carga sigue fluida
-  const cost = async () => { let best = 1e9; for (let i = 0; i < 2 && !dead; i++) { await breathe(); render(performance.now()); done(); const t0 = performance.now(); render(t0); done(); best = Math.min(best, performance.now() - t0); } return best; };
+  const PLACES = [0, 2, 3, 4, 5], cost = async (times = 2) => { let best = 1e9; for (let i = 0; i < times && !dead; i++) { await breathe(); render(performance.now()); done(); const t0 = performance.now(); render(t0); done(); best = Math.min(best, performance.now() - t0); } return best; };
   const apply = (n: number) => { quality(n); measure(); };
-  // El nivel elegido se recuerda tres días: al recargar no hay que volver a medir. En el celular la barra del navegador cambia el alto, así que cuenta la pantalla entera
+  // El nivel elegido se recuerda un mes: al recargar no hay que volver a medir. En el celular la barra del navegador cambia el alto, así que cuenta la pantalla entera
   const memo = () => ["nivel", chip, ...(matchMedia("(pointer:coarse)").matches ? [screen.width, screen.height, W > H] : [W, H]), devicePixelRatio].join("|"), keep = () => { try { localStorage.setItem(memo(), [level, trim, Date.now()].join()); } catch { /* sin almacenamiento */ } };
   const compile = async () => { gl.setRenderTarget(Q.glow ? composer.renderTarget1 : null); const all = gl.compileAsync(scene, cam); gl.setRenderTarget(null); await Promise.race([all, new Promise((ok) => setTimeout(ok, 8000))]); };
   // Dibuja todo una vez, también lo que aún no se ve, para que texturas y mallas ya estén en la tarjeta gráfica
   // Va por tandas y sobre un lienzo diminuto: así no cuesta casi nada pintar y ningún cuadro se alarga
   const warm = async () => { const was: [THREE.Object3D, boolean, boolean][] = []; scene.traverse((o) => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; }); key.castShadow = Q.shadow > 0; gl.shadowMap.autoUpdate = false;
-    const tiny = new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType, samples: Q.msaa }), drawn = was.map(([o]) => o).filter((o: any) => o.material), layers = drawn.map((o) => o.layers.mask);
-    const paint = (shadow: boolean) => { gl.shadowMap.needsUpdate = shadow; gl.setRenderTarget(tiny); gl.render(scene, cam); gl.setRenderTarget(null); done(); };
+    // Sin brillo se pinta directo en la página: los programas son otros, así que el ensayo va al mismo sitio
+    const tiny = Q.glow ? new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType, samples: Q.msaa }) : null, drawn = was.map(([o]) => o).filter((o: any) => o.material), layers = drawn.map((o) => o.layers.mask);
+    const paint = (shadow: boolean) => { gl.shadowMap.needsUpdate = shadow; gl.setRenderTarget(tiny); if (!tiny) gl.setViewport(0, 0, 32, 32); gl.render(scene, cam); gl.setRenderTarget(null); };
     drawn.forEach((o) => { o.layers.mask = 2; });
-    for (let i = 0; i < drawn.length && !dead;) { const from = i, t0 = performance.now(); while (i < drawn.length && performance.now() - t0 < 6) { const a = i; i = Math.min(drawn.length, i + 12); for (let k = a; k < i; k++) drawn[k].layers.mask = layers[k]; paint(false); for (let k = a; k < i; k++) drawn[k].layers.mask = 2; } if (i > from) await breathe(); }
+    for (let i = 0; i < drawn.length && !dead;) { const t0 = performance.now(); while (i < drawn.length && performance.now() - t0 < 8) { const a = i; i = Math.min(drawn.length, i + 10); for (let k = a; k < i; k++) drawn[k].layers.mask = layers[k]; paint(false); for (let k = a; k < i; k++) drawn[k].layers.mask = 2; done(); } await breathe(); }
     drawn.forEach((o, i) => { o.layers.mask = layers[i]; }); if (key.castShadow && !dead) { paint(true); await breathe(); }
-    tiny.dispose(); was.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; }); };
+    tiny?.dispose(); gl.setViewport(0, 0, W, H); was.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; }); };
   const prepare = async () => {
-    await breathe(); await starry(); if (dead) return;
-    for (const t0 = performance.now(); (stage === 0 || wantText) && performance.now() - t0 < 6000; await breathe()) { if (dead) return; settle(); }
-    // Los nombres de los países se preparan ya en los tres idiomas: cambiar de idioma no cuesta nada después
-    for (const l of ["es", "pt", "en"]) if (!words.has(l)) { build(l); for (const t0 = performance.now(); wantText && performance.now() - t0 < 2500; await breathe()) { if (dead) return; settle(); } }
-    wantText = false; showNames(); await breathe(); let saved: number[] | null = null; try { const s = localStorage.getItem(memo())?.split(",").map(Number); if (s && Date.now() - s[2] < 2592e5) saved = s; } catch { /* sin almacenamiento */ }
+    const fonts = Promise.race([document.fonts?.load('700 46px Andika').catch(() => null), new Promise((ok) => setTimeout(ok, 1500))]);
+    await breathe(); await starry(); if (dead) return; await loadMap().catch((e) => console.warn(e)); await fonts; await breathe(); if (dead) return;
+    showNames(); await breathe(); let saved: number[] | null = null; try { const s = localStorage.getItem(memo())?.split(",").map(Number); if (s && Date.now() - s[2] < 2592e6) saved = s; } catch { /* sin almacenamiento */ }
     if (saved) { trim = saved[1]; apply(saved[0]); }
     key.castShadow = Q.shadow > 0; await compile(); if (dead) return; await breathe(); await warm(); if (dead) return;
     // El nivel se elige una sola vez, con el momento más pesado, y es el mejor que este equipo mueve a 60 por segundo
     if (!saved && level < LOW) {
-      let worst = 0, top = 0; for (let i = 0; i < SHOTS.length; i++) { await breathe(); if (dead) return; pose(i); const ms = await cost(); if (ms > top) { top = ms; worst = i; } }
-      const at = async (n: number) => { const glow = !!Q.glow; apply(n); key.castShadow = Q.shadow > 0; if (glow !== !!Q.glow) await compile(); return cost(); }; pose(worst);
+      let worst = 0, top = 0; for (const i of PLACES) { pose(i); const ms = await cost(1); if (dead) return; if (ms > top) { top = ms; worst = i; } }
+      const at = async (n: number) => { const glow = !!Q.glow; apply(n); key.castShadow = Q.shadow > 0; if (glow !== !!Q.glow || !Q.shadow) await compile(); return cost(); }; pose(worst);
       if (top > 13) { while (level < LOW && top > 13) { top = await at(level + 1); if (dead) return; } } else while (level > 0) { const ms = await at(level - 1); if (dead) return; if (ms > 11) { await at(level + 1); break; } }
-      await warm(); if (dead) return; keep();
+      if (Q.glow || !Q.shadow) await warm(); if (dead) return; keep();
     }
-    for (let i = 0; i < SHOTS.length; i++) { pose(i); render(performance.now()); done(); await breathe(); if (dead) return; }
+    for (const i of PLACES) { pose(i); render(performance.now()); done(); await breathe(); if (dead) return; }
     pose(first); haze.a = 0; if (calm) { act.shield = 1; act.lost = 1; }
     // Primera escena: Cori se desprende del Sol
     if (!calm && first === 0) { from = copy(to!); from.cori.copy(SUN).add(V(-60, 10, 150)); from.v[27] = Math.log(8); from.pos.add(V(-140, 30, 190)); go.k = go.c = 0; go.hop = 0; cur = copy(from); tl = createTimeline().add(go, { k: 1, duration: 3200, ease: "outCubic" }, 0).add(go, { c: 1, duration: 2600, ease: "outBack(1.4)" }, 500); setTimeout(() => { bump(sunM, 1800); bump(corM, 1800); }, 300); } else enter(first, 200);
@@ -352,7 +355,7 @@ export function createWorld(el: HTMLElement, hooks: WorldHooks, first: number, l
 
   return {
     goTo, cheer, zoom: (z: number) => { zoomGoal = z; }, lang: (l: string) => { tongue = l; if (words.size) showNames(); }, room: makeRoom,
-    destroy: () => { dead = true; cancelAnimationFrame(raf); tl?.pause(); roomTl?.pause(); ro.disconnect(); el.removeEventListener("pointerdown", down); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); globe._destructor?.(); scene.traverse((o: any) => { o.geometry?.dispose?.(); [o.material].flat().forEach((m: any) => { m?.map?.dispose?.(); m?.dispose?.(); }); }); composer.dispose(); cube.dispose(); gl.dispose(); gl.domElement.remove(); },
+    destroy: () => { dead = true; cancelAnimationFrame(raf); tl?.pause(); roomTl?.pause(); ro.disconnect(); el.removeEventListener("pointerdown", down); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); scene.traverse((o: any) => { o.geometry?.dispose?.(); [o.material].flat().forEach((m: any) => { m?.map?.dispose?.(); m?.dispose?.(); }); }); composer.dispose(); cube.dispose(); gl.dispose(); gl.domElement.remove(); },
   };
 }
 export type World = ReturnType<typeof createWorld>;
