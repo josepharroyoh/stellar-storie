@@ -83,4 +83,3 @@ button,a{ -webkit-tap-highlight-color:transparent; }
 @media(max-width:820px){ .crew,.crew[data-id="a"]{ grid-template-columns:1fr; gap:26px; } .crew[data-id="a"] .window{ order:0; } .window{ width:min(100%,330px); margin:0 auto; } .say{ text-align:center; } .role,.say ul{ justify-content:center; } .bio{ font-size:17px; text-align:left; } .rider{ width:60px; height:60px; margin:-30px; } }
 @keyframes rise{ from{ opacity:0; transform:translateY(24px) scale(.96); } }
 @media(prefers-reduced-motion:reduce){ *,*::before,*::after{ animation:none!important; transition:none!important; } }
-.crest{ display:block; width:clamp(230px,27vw,380px); height:auto; margin:0 auto 10px; }
