@@ -1,12 +1,40 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Stellar Storie</title>
+    <style>
+      body{ background:#07061a; }
+      #boot{ position:fixed; inset:0; z-index:300; display:grid; place-content:center; justify-items:center; gap:26px; color:#f4f1ff; background:radial-gradient(circle at 50% 42%,#1c1350,#07061a 62%); transition:opacity .6s,visibility .6s; }
+      #boot.off{ opacity:0; visibility:hidden; }
+      #boot .way{ position:relative; width:min(460px,70vw); height:64px; }
+      #boot .way>i{ position:absolute; top:50%; border-radius:50%; translate:0 -50%; }
+      #boot .s{ left:-34px; width:58px; height:58px; background:radial-gradient(circle at 35% 35%,#fff1b0,#ffc857 45%,#ff7a2e); box-shadow:0 0 34px #ff8a2e; }
+      #boot .e{ right:-28px; width:42px; height:42px; background:radial-gradient(circle at 30% 35%,#7bd389 0 26%,transparent 27%),radial-gradient(circle at 72% 66%,#ffc857 0 20%,transparent 21%),#1f7fd6; box-shadow:0 0 22px #59b8ff; }
+      #boot .line{ position:absolute; inset:29px 26px 29px 30px; border-radius:3px; overflow:hidden; background:rgba(255,255,255,.16); }
+      #boot .line i,#boot .ride{ will-change:transform; transition:transform .7s cubic-bezier(.3,.6,.3,1); }
+      #boot .line i{ display:block; height:100%; background:#ffc857; transform:translateX(-96%); }
+      #boot .ride{ position:absolute; inset:0 60px 0 36px; transform:translateX(4%); }
+      #boot svg{ position:absolute; left:-27px; top:5px; width:54px; height:54px; animation:bob .9s ease-in-out infinite alternate; }
+      @keyframes bob{ from{ transform:translateY(4px) rotate(-6deg); } to{ transform:translateY(-5px) rotate(6deg); } }
+      #boot p{ margin:0; font:700 20px/1.3 Andika,"Trebuchet MS",sans-serif; }
+      @media(prefers-reduced-motion:reduce){ #boot *{ animation:none!important; transition:none!important; } }
+    </style>
   </head>
   <body>
+    <div id="boot" role="status">
+      <div class="way" aria-hidden="true"><i class="s"></i><i class="e"></i><div class="line"><i></i></div><div class="ride"><svg viewBox="0 0 40 40"><path d="M34 20c0 9-6 14-14 14S3 29 5 20 2 9 12 10s6-6 12-3 10 5 10 13z" fill="#ff9a2e"/><circle cx="21" cy="20" r="10" fill="#ffe08a"/><circle cx="17.5" cy="19" r="1.9" fill="#43121c"/><circle cx="25" cy="19" r="1.9" fill="#43121c"/><path d="M18 23q3 3.4 6 0" stroke="#43121c" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg></div></div>
+      <p></p>
+    </div>
+    <script>
+      (function () {
+        var l = ""; try { l = localStorage.getItem("lang") || ""; } catch (e) {}
+        var all = [l].concat(navigator.languages || [navigator.language]).map(function (x) { return (x || "").slice(0, 2).toLowerCase(); }).filter(function (x) { return /^(es|pt|en)$/.test(x); });
+        document.querySelector("#boot p").textContent = { es: "Cori se prepara para el viaje…", pt: "Cori se prepara para a viagem…", en: "Cori is getting ready for the trip…" }[all[0] || "en"];
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
