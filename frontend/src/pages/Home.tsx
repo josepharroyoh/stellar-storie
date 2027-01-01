@@ -5,12 +5,13 @@ import Rail from "../components/Rail";
 import Story from "../components/Story";
 import { boot, unboot } from "../boot";
 import { useApp } from "../i18n";
+import { mapa } from "../scene/mapa";
 import "./Home.css";
 
 // El texto aparece enseguida; la escena 3D se descarga aparte. Si no llega, el cuento se lee igual
 const NoScene: typeof import("../scene/SpaceScene").default = ({ onReady }) => { useEffect(onReady, [onReady]); return <div className="space no-webgl" />; };
 const scene = () => import("../scene/SpaceScene").catch(() => ({ default: NoScene }));
-const early = location.pathname === "/" ? scene() : null, SpaceScene = lazy(() => early ?? scene());
+const early = location.pathname === "/" ? (mapa().catch(() => null), scene()) : null, SpaceScene = lazy(() => early ?? scene());
 
 export default function Home() {
   const { t, lang } = useApp(), total = t.story.length;
