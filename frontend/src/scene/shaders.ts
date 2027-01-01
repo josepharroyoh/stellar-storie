@@ -121,6 +121,15 @@ void main(){vec3 v=normalize(d);float y=dot(v,up)-hor;
 #include <colorspace_fragment>
 }`;
 
+// Bruma que cruza la pantalla entre un lugar y otro
+export const mistVert = /* glsl */ `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+export const mistFrag = noise + /* glsl */ `
+varying vec2 vUv;uniform float o;uniform float t;uniform float wide;uniform vec3 mid;uniform vec3 low;
+void main(){float n=fb2(vec3(vUv.x*wide*2.2+t*.25,vUv.y*2.6,t*.18));float a=smoothstep(n*.62,n*.62+.38,o);
+ gl_FragColor=vec4(mix(low,mid,smoothstep(.25,.9,vUv.y))*(.94+n*.14),a);
+#include <colorspace_fragment>
+}`;
+
 // Cortinas de aurora vistas desde el suelo
 export const curtainVert = /* glsl */ `
 varying vec2 vUv;uniform float t;uniform float ph;
