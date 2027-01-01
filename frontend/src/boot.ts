@@ -5,7 +5,8 @@ export function boot() { const b = el(); if (b?.classList.contains("off")) { end
 /** Cori llega a la Tierra y la pantalla se va. Con `took` se recuerda cuánto tardó, para que la próxima vez avance a ese ritmo */
 export function unboot(took = false) {
   const b = el(); if (!b || b.classList.contains("off")) return;
-  ends = [...b.querySelectorAll<HTMLElement>(".line i,.ride")].map((e) => e.animate([{ transform: getComputedStyle(e).transform }, { transform: `translateX(${e.className ? 100 : 0}%)` }], { duration: 300, easing: "ease-out", fill: "forwards" }));
+  const last = (q: string, transform: string, easing: string) => { const e = b.querySelector<HTMLElement>(q)!; return e.animate([{ transform: getComputedStyle(e).transform }, { transform }], { duration: 260, easing, fill: "forwards" }); };
+  ends = [last(".ride", "rotate(34deg)", "ease-out"), last(".num>div", "translateY(-100em)", "steps(8)")];
   b.classList.add("off"); const s = ((performance.now() - since) / 1000).toFixed(1);
   if (took) { try { localStorage.setItem("carga", s); } catch { /* sin almacenamiento */ } b.style.setProperty("--d", Math.min(15, Math.max(1.5, +s)) + "s"); }
 }
